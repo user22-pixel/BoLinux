@@ -109,9 +109,12 @@ static void limpar_margens(const Janela *janela)
     int y0 = janela_texto_y(janela);
     int x1 = x0 + janela_texto_colunas(janela) * FONTE_LARGURA;
     int y1 = y0 + janela_texto_linhas(janela) * FONTE_ALTURA;
-    int esq = janela->x + 1;
+    /* Cobre a janela inteira (inclusive a linha logo abaixo do título e a
+     * coluna da borda esquerda): sem frestas, mover/redimensionar nunca
+     * deixa sobras do quadro anterior. */
+    int esq = janela->x;
     int dir = janela->x + janela->largura - 1;
-    int topo = janela->y + JANELA_TITULO + 1;
+    int topo = janela->y + JANELA_TITULO;
     int base = janela->y + janela->altura - 1;
 
     grafica_retangulo(esq, topo, dir - esq, y0 - topo, GRAFICA_PRETO);
@@ -122,9 +125,19 @@ static void limpar_margens(const Janela *janela)
 
 void janela_desenhar(Janela *janela)
 {
-    /* Moldura externa. */
-    grafica_retangulo(janela->x - 2, janela->y - 2,
-                      janela->largura + 4, janela->altura + 4, COR_BORDA);
+    /* Moldura externa: só as bordas. Pintar a área inteira de azul e
+     * cobri-la depois fazia a janela piscar azul a cada movimento. */
+    int borda_x = janela->x - 2;
+    int borda_y = janela->y - 2;
+    int borda_largura = janela->largura + 4;
+    int borda_altura = janela->altura + 4;
+
+    grafica_retangulo(borda_x, borda_y, borda_largura, 2, COR_BORDA);
+    grafica_retangulo(borda_x, borda_y + borda_altura - 2, borda_largura, 2,
+                      COR_BORDA);
+    grafica_retangulo(borda_x, borda_y, 2, borda_altura, COR_BORDA);
+    grafica_retangulo(borda_x + borda_largura - 2, borda_y, 2, borda_altura,
+                      COR_BORDA);
 
     /* Barra de título com o nome e o botão de fechar. */
     grafica_retangulo(janela->x, janela->y, janela->largura,
@@ -219,18 +232,25 @@ int janela_mouse(Janela *janela, int x, int y, int botoes)
         int la = janela->largura, aa = janela->altura;
 
         if (janela->arrasto == 1) {
-            janela->x = limitar(x - janela->deslocamento_x,
-                                -(janela->largura - 60),
-                                grafica_largura() - 60);
-            janela->y = limitar(y - janela->deslocamento_y,
-                                0, grafica_altura() - 30);
+            /* Mover: a janela (com a moldura de 2 px) nunca sai da tela. */
+            int maximo_x = grafica_largura() - janela->largura - 2;
+            int maximo_y = grafica_altura() - janela->altura - 2;
+
+            if (maximo_x < 2)
+                maximo_x = 2;
+            if (maximo_y < 2)
+                maximo_y = 2;
+
+            janela->x = limitar(x - janela->deslocamento_x, 2, maximo_x);
+            janela->y = limitar(y - janela->deslocamento_y, 2, maximo_y);
         } else {
+            /* Redimensionar: o tamanho máximo termina na borda da tela. */
             janela->largura =
                 limitar(x - janela->x, JANELA_LARGURA_MINIMA,
-                        grafica_largura() - janela->x);
+                        grafica_largura() - janela->x - 2);
             janela->altura =
                 limitar(y - janela->y, JANELA_ALTURA_MINIMA,
-                        grafica_altura() - janela->y);
+                        grafica_altura() - janela->y - 2);
         }
 
         if (xa != janela->x || ya != janela->y) {

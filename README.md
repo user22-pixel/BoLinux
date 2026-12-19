@@ -1,11 +1,11 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.7.2026** - distribuição Linux independente,
+**BoLinux v0.1 Build 0.8.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
 configuração mínima própria, e um sistema raiz construído do zero:
-processo `iniciar` (PID 1) e o shell `bolsh`, com 7 comandos internos
+processo `iniciar` (PID 1) e o shell `bolsh`, com 8 comandos internos
 em português. O `bolsh` roda em espaço de usuário, totalmente separado do
 kernel: o init o inicia por `execve` e toda comunicação acontece por
 chamadas de sistema. As bibliotecas do sistema ficam em `/bib` na imagem,
@@ -46,6 +46,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 ## O que o sistema tem
 
+- Inicialização por BIOS em QEMU e VirtualBox (controlador IDE ou
+  SATA), além de emuladores baseados em QEMU, como o Limbo
 - SYSLINUX como bootloader, com menu identificando a versão (sempre legível e selecionado)
 - Imagem FAT montável diretamente pelo gerenciador de arquivos
 - Modo ao vivo (`BoLinux.img`): o sistema roda inteiro na memória RAM -
@@ -57,7 +59,7 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
   (`ip=dhcp`) - preparação para acessar repositórios pela internet
 - Suporte do sistema a pacotes `.bop` (`libpacote.bib`) e à rede
   (`librede.bib`, com HTTPS via OpenSSL)
-- Repositórios acessados pela internet: o `bop buscar`/`bop instalar`
+- Repositórios acessados pela internet: o `bop listar`/`bop instalar`
   baixam o índice assinado e os pacotes do GitHub Releases (com retomada
   de downloads interrompidos), sem pacote embutido na imagem
 - Kernel Linux `7.3.9-BoLinux` mínimo (sem módulos)
@@ -67,17 +69,21 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - `bolsh`: shell interativo em espaço de usuário, separado do kernel
   (iniciado pelo init via chamada de sistema `execve`), com os comandos
   `ajuda`, `limpar`, `desligar`, `reiniciar`, `sergra -bolsh` e `sair`
-  (este último só existe dentro da janela gráfica)
+  (este último só existe dentro da janela gráfica), além de `boinstall` e
+  `bop`; histórico de comandos nas setas acima/abaixo e cursor de texto
+  nas setas esquerda/direita (Home/End, Delete e Backspace também)
 - `sergra -bolsh`: janela gráfica com o `bolsh` dentro - a janela pode ser
   movida (arrastando a barra de título) e redimensionada (arrastando o canto
-  inferior direito) e o terminal acompanha o tamanho; o botão X (ou o
-  comando `sair`, ou Alt Gr) fecha a janela e volta ao texto
+  inferior direito) e o terminal acompanha o tamanho; barra de rolagem
+  automática (roda do mouse e Page Up/Down); o botão X pergunta antes de
+  fechar (diálogo Sim/Não; o comando `sair` ou Alt Gr fecham direto), e a
+  janela volta ao texto
 - Bibliotecas do sistema em `/bib` (`libbo.bib`, `libterminal.bib`,
   `libgrafica.bib`, `libdisco.bib` e `libbolsh.bib`), com extensão própria
   `.bib`, carregadas em tempo de execução pelo carregador `carregador.bib`
 - `boinstall`: instalador no disco - particiona, copia o sistema e deixa
   o disco inicializável (menu de terminal no estilo do archinstall)
-- Console de vídeo (tty1) e serial (ttyS0)
+- Console de vídeo (tty1, com rolagem pela roda do mouse) e serial (ttyS0)
 
 ## Estrutura resumida
 
@@ -97,12 +103,26 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 | Documento | Assunto |
 | --- | --- |
+| [wiki/Home.md](wiki/Home.md) | Índice da wiki. |
+| [wiki/visao-geral.md](wiki/visao-geral.md) | O que é o BoLinux, identidade e recursos. |
 | [wiki/dependencias.md](wiki/dependencias.md) | Ferramentas e dependências. |
 | [wiki/instalacao.md](wiki/instalacao.md) | Como instalar e verificar. |
-| [wiki/estrutura.md](wiki/estrutura.md) | Estrutura de arquivos. |
 | [wiki/compilacao.md](wiki/compilacao.md) | Processo de compilação. |
 | [wiki/execucao.md](wiki/execucao.md) | Como executar e comandos. |
-| [wiki/arquitetura.md](wiki/arquitetura.md) | Arquitetura e limitações. |
+| [wiki/iniciacao.md](wiki/iniciacao.md) | Do firmware ao shell, etapa por etapa. |
+| [wiki/modo-ao-vivo.md](wiki/modo-ao-vivo.md) | Modo ao vivo (RAM) x sistema instalado. |
+| [wiki/kernel-minimo.md](wiki/kernel-minimo.md) | O kernel Linux 7.3.9-BoLinux. |
+| [wiki/bibliotecas.md](wiki/bibliotecas.md) | Bibliotecas `.bib` e carregador. |
+| [wiki/comandos.md](wiki/comandos.md) | Referência dos comandos do `bolsh`. |
+| [wiki/interface-grafica.md](wiki/interface-grafica.md) | O servidor gráfico `sergra`. |
+| [wiki/instalador.md](wiki/instalador.md) | O instalador `boinstall`. |
+| [wiki/rede-e-pacotes.md](wiki/rede-e-pacotes.md) | Rede, formato `.bop` e comando `bop`. |
+| [wiki/estrutura.md](wiki/estrutura.md) | Estrutura de arquivos. |
+| [wiki/arquitetura.md](wiki/arquitetura.md) | Arquitetura e decisões de projeto. |
+| [wiki/glossario.md](wiki/glossario.md) | Glossário de termos. |
+| [wiki/perguntas-frequentes.md](wiki/perguntas-frequentes.md) | Perguntas frequentes. |
+| [wiki/solucao-de-problemas.md](wiki/solucao-de-problemas.md) | Problemas conhecidos e soluções. |
+| [wiki/desenvolvimento.md](wiki/desenvolvimento.md) | Convenções para mexer no código. |
 
 ## Limitações da v0.1
 

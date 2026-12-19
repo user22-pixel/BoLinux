@@ -46,6 +46,7 @@ int pacote_verificar_assinatura(const void *dados, size_t tamanho,
 typedef struct {
     char nome[64];
     char versao[64];
+    char build[32];
     char arquitetura[32];
     char data[32];
     char descricao[256];

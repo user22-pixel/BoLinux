@@ -56,14 +56,22 @@
 #define KEYCODE_ESQUERDA 105 /* KEY_LEFT */
 #define KEYCODE_DIREITA  106 /* KEY_RIGHT */
 #define KEYCODE_HOME     102
+#define KEYCODE_PAGEUP   104 /* KEY_PAGEUP */
 #define KEYCODE_END      107
+#define KEYCODE_PAGEDOWN 109 /* KEY_PAGEDOWN */
 #define KEYCODE_DELETE   111
 
 /* Cor do texto no terminal da janela (0xRRGGBB). */
 #define COR_TEXTO 0xDDDDDDu
 
-/* Raio do ponteiro do mouse, em pixels. */
+/* Barra de rolagem: largura e cores do trilho e da alça. */
+#define LARGURA_BARRA 4
+#define COR_TRILHO    0x222222u
+#define COR_BARRA     0x999999u
+
+/* Raio do ponteiro do mouse, em pixels (o branco; a sombra é 1 maior). */
 #define RAIO_BOLINHA 4
+#define RAIO_SOMBRA  (RAIO_BOLINHA + 1)
 
 /* Mouse: descritor, posição na tela, botões e pacote em montagem. */
 struct Mouse {
@@ -71,7 +79,8 @@ struct Mouse {
     int x;
     int y;
     int botoes;
-    unsigned char pacote[3];
+    int rodinha;              /* 1 = pacotes de 4 bytes (roda habilitada) */
+    unsigned char pacote[4];
     int posicao;
 };
 
@@ -82,10 +91,28 @@ struct Bolsh {
     int encerrado;
 };
 
-static struct Mouse mouse = { -1, 0, 0, 0, { 0, 0, 0 }, 0 };
+static struct Mouse mouse = { -1, 0, 0, 0, 0, { 0, 0, 0, 0 }, 0 };
 static struct Bolsh bolsh = { -1, -1, 0 };
+/* -------------------------------------------------------------------------
+ * Janela principal e diálogo de confirmação
+ * ------------------------------------------------------------------------- */
+
 static Janela janela;
 static Emulador emu;
+
+/* Pedido de saída por sinal, pelo X confirmado ou por Alt Gr. */
+static volatile sig_atomic_t saida_pedida;
+
+/* Diálogo de confirmação de saída, desenhado com o módulo de janela
+ * padrão do sistema, sobre a janela do bolsh. */
+static struct {
+    int ativo;
+    Janela janela;
+    int botoes_antes;
+} dialogo;
+
+/* Alguma coisa do diálogo mudou e a tela precisa ser redesenhada. */
+static int dialogo_mudou;
 
 /* Eventos de mouse acumulados até o próximo desenho. */
 static int mudanca_pendente;
@@ -94,7 +121,7 @@ static int mudanca_pendente;
 static struct {
     int x;
     int y;
-    unsigned int fundo[(2 * RAIO_BOLINHA + 1) * (2 * RAIO_BOLINHA + 1)];
+    unsigned int fundo[(2 * RAIO_SOMBRA + 1) * (2 * RAIO_SOMBRA + 1)];
 } bolinha;
 
 static int limitar(int valor, int minimo, int maximo)
@@ -158,8 +185,8 @@ static void bolinha_restaurar(void)
 {
     int indice = 0;
 
-    for (int dy = -RAIO_BOLINHA; dy <= RAIO_BOLINHA; dy++)
-        for (int dx = -RAIO_BOLINHA; dx <= RAIO_BOLINHA; dx++)
+    for (int dy = -RAIO_SOMBRA; dy <= RAIO_SOMBRA; dy++)
+        for (int dx = -RAIO_SOMBRA; dx <= RAIO_SOMBRA; dx++)
             grafica_ponto(bolinha.x + dx, bolinha.y + dy,
                           bolinha.fundo[indice++]);
 }
@@ -168,11 +195,13 @@ static void bolinha_desenhar(void)
 {
     int indice = 0;
 
-    for (int dy = -RAIO_BOLINHA; dy <= RAIO_BOLINHA; dy++)
-        for (int dx = -RAIO_BOLINHA; dx <= RAIO_BOLINHA; dx++)
+    for (int dy = -RAIO_SOMBRA; dy <= RAIO_SOMBRA; dy++)
+        for (int dx = -RAIO_SOMBRA; dx <= RAIO_SOMBRA; dx++)
             bolinha.fundo[indice++] =
                 grafica_obter_ponto(bolinha.x + dx, bolinha.y + dy);
 
+    /* Sombra preta em volta: círculo maior preto com o branco por cima. */
+    grafica_bolinha(bolinha.x, bolinha.y, RAIO_SOMBRA, GRAFICA_PRETO);
     grafica_bolinha(bolinha.x, bolinha.y, RAIO_BOLINHA, GRAFICA_BRANCO);
 }
 
@@ -191,6 +220,64 @@ static void invalidar_texto(void)
     memset(celulas_desenhadas, 0xFF, sizeof celulas_desenhadas);
     cursor_desenhado_linha = -1;
     cursor_desenhado_coluna = -1;
+}
+
+/* Barra de rolagem da área de texto: aparece só quando o histórico passa
+ * da área visível. Guarda o último desenho para redesenhar apenas quando
+ * a geometria muda (o desenho da janela é incremental). */
+static struct {
+    int visivel;
+    int x, y, altura, posicao, tamanho;
+} barra;
+
+static void desenhar_barra_rolagem(void)
+{
+    int linhas = janela_texto_linhas(&janela);
+    int total = emu_total(&emu);
+    int x = janela_texto_x(&janela) +
+            janela_texto_colunas(&janela) * FONTE_LARGURA + 3;
+    int y = janela_texto_y(&janela);
+    int altura = linhas * FONTE_ALTURA;
+
+    int visivel = total > linhas;
+    int posicao = 0, tamanho = 0;
+
+    if (visivel) {
+        tamanho = altura * linhas / total;
+        if (tamanho < 12)
+            tamanho = 12;
+        posicao = (altura - tamanho) * emu_topo(&emu) / (total - linhas);
+    }
+
+    if (barra.visivel &&
+        (barra.x != x || barra.y != y || barra.altura != altura)) {
+        /* A janela mudou de tamanho: apaga o desenho antigo. */
+        grafica_retangulo(barra.x, barra.y, LARGURA_BARRA, barra.altura,
+                          GRAFICA_PRETO);
+        barra.visivel = 0;
+    }
+
+    if (!visivel) {
+        if (barra.visivel) {
+            grafica_retangulo(barra.x, barra.y, LARGURA_BARRA, barra.altura,
+                              GRAFICA_PRETO);
+            barra.visivel = 0;
+        }
+        return;
+    }
+
+    if (barra.visivel && barra.posicao == posicao && barra.tamanho == tamanho)
+        return;
+
+    grafica_retangulo(x, y, LARGURA_BARRA, altura, COR_TRILHO);
+    grafica_retangulo(x, y + posicao, LARGURA_BARRA, tamanho, COR_BARRA);
+
+    barra.visivel = 1;
+    barra.x = x;
+    barra.y = y;
+    barra.altura = altura;
+    barra.posicao = posicao;
+    barra.tamanho = tamanho;
 }
 
 /* Desenha uma célula 8x16: apaga o bloco e escreve o glifo do code point. */
@@ -226,6 +313,8 @@ static void desenhar_area_texto(void)
         }
     }
 
+    desenhar_barra_rolagem();
+
     /* Cursor do terminal: um traço embaixo da posição atual, redesenhado
      * apenas quando muda de lugar. */
     int cursor_linha = emu_cursor_linha(&emu);
@@ -253,11 +342,203 @@ static void desenhar_area_texto(void)
     }
 }
 
+/* Rola o terminal (negativo = para cima) e redesenha a área de texto. */
+static void rolar_tela(int linhas)
+{
+    if (!emu_rolar(&emu, linhas))
+        return;
+
+    invalidar_texto();
+    desenhar_area_texto();
+}
+
 /* Chamado pelo módulo janela para desenhar a área de conteúdo. */
 static void conteudo_desenhar(Janela *propria)
 {
     (void)propria;
     desenhar_area_texto();
+}
+
+/* -------------------------------------------------------------------------
+ * Diálogo de confirmação de saída
+ *
+ * Usa o mesmo módulo de janela do sistema (moldura, título, X) e desenha
+ * uma caixa branca com a pergunta e os botões Sim/Não.
+ * ------------------------------------------------------------------------- */
+
+#define DIALOGO_LARGURA 380
+#define DIALOGO_ALTURA  170
+#define BOTAO_LARGURA   96
+#define BOTAO_ALTURA    24
+#define COR_BOTAO       0xCCCCCCu
+
+/* Desenha texto UTF-8 (fonte 8x16) sem passar de "limite" pixels. */
+static void desenhar_texto(int x, int y, const char *texto,
+                           unsigned int cor, int limite)
+{
+    const unsigned char *p = (const unsigned char *)texto;
+
+    while (*p != '\0' && x + FONTE_LARGURA <= limite) {
+        uint32_t c = *p++;
+        int extras = 0;
+
+        if (c >= 0xF0) {
+            extras = 3;
+            c &= 0x07;
+        } else if (c >= 0xE0) {
+            extras = 2;
+            c &= 0x0F;
+        } else if (c >= 0xC0) {
+            extras = 1;
+            c &= 0x1F;
+        }
+
+        for (int i = 0; i < extras && (*p & 0xC0) == 0x80; i++)
+            c = (c << 6) | (*p++ & 0x3F);
+
+        int glifo = glifo_do_caractere(c);
+        if (glifo >= 0)
+            fonte_desenhar_glifo(x, y, glifo, cor);
+        x += FONTE_LARGURA;
+    }
+}
+
+/* Posição dos botões dentro do diálogo (muda quando a janela muda). */
+static void botoes_geometria(const Janela *propria,
+                             int *sim_x, int *sim_y,
+                             int *nao_x, int *nao_y)
+{
+    int x0 = janela_texto_x(propria);
+    int largura = janela_texto_colunas(propria) * FONTE_LARGURA;
+    int altura = janela_texto_linhas(propria) * FONTE_ALTURA;
+
+    *sim_y = janela_texto_y(propria) + altura - BOTAO_ALTURA - 12;
+    *nao_y = *sim_y;
+    *sim_x = x0 + largura / 2 - BOTAO_LARGURA - 8;
+    *nao_x = x0 + largura / 2 + 8;
+}
+
+/* Colunas ocupadas por um texto UTF-8 (bytes de continuação não contam). */
+static int colunas_texto(const char *texto)
+{
+    int colunas = 0;
+
+    for (const unsigned char *p = (const unsigned char *)texto; *p != '\0'; p++)
+        if ((*p & 0xC0) != 0x80)
+            colunas++;
+
+    return colunas;
+}
+
+static void desenhar_botao(int x, int y, const char *rotulo)
+{
+    grafica_retangulo(x, y, BOTAO_LARGURA, BOTAO_ALTURA, GRAFICA_PRETO);
+    grafica_retangulo(x + 2, y + 2, BOTAO_LARGURA - 4, BOTAO_ALTURA - 4,
+                      COR_BOTAO);
+    desenhar_texto(x + (BOTAO_LARGURA - colunas_texto(rotulo) * FONTE_LARGURA) / 2,
+                   y + (BOTAO_ALTURA - FONTE_ALTURA) / 2,
+                   rotulo, GRAFICA_PRETO, x + BOTAO_LARGURA);
+}
+
+/* Conteúdo da janela do diálogo: caixa branca, pergunta e botões. */
+static void dialogo_conteudo(Janela *propria)
+{
+    int x0 = janela_texto_x(propria);
+    int y0 = janela_texto_y(propria);
+    int largura = janela_texto_colunas(propria) * FONTE_LARGURA;
+    int altura = janela_texto_linhas(propria) * FONTE_ALTURA;
+
+    /* A caixa branca do diálogo. */
+    grafica_retangulo(x0, y0, largura, altura, GRAFICA_BRANCO);
+
+    desenhar_texto(x0 + 16, y0 + 16,
+                   "Deseja realmente sair do BoLinux?",
+                   GRAFICA_PRETO, x0 + largura - 8);
+
+    int sim_x, sim_y, nao_x, nao_y;
+    botoes_geometria(propria, &sim_x, &sim_y, &nao_x, &nao_y);
+    desenhar_botao(sim_x, sim_y, "Sim");
+    desenhar_botao(nao_x, nao_y, "Não");
+}
+
+/* X do diálogo: cancela a saída. */
+static void dialogo_fechar(Janela *propria)
+{
+    (void)propria;
+    dialogo.ativo = 0;
+    dialogo_mudou = 1;
+}
+
+static void dialogo_abrir(void)
+{
+    if (dialogo.ativo)
+        return;
+
+    janela_iniciar(&dialogo.janela, "Sair", DIALOGO_LARGURA, DIALOGO_ALTURA,
+                   dialogo_conteudo, dialogo_fechar, NULL);
+    dialogo.ativo = 1;
+    /* O clique que abriu o diálogo não pode valer como clique num botão. */
+    dialogo.botoes_antes = mouse.botoes;
+    dialogo_mudou = 1;
+}
+
+/* Redesenha a tela inteira (janela e diálogo) e o ponteiro do mouse.
+ * Usado quando a mudança veio do teclado, fora do fluxo do mouse. */
+static void dialogo_redesenhar(void)
+{
+    bolinha_restaurar();
+    invalidar_texto();
+    janela_desenhar(&janela);
+    if (dialogo.ativo)
+        janela_desenhar(&dialogo.janela);
+    bolinha_desenhar();
+}
+
+/* Teclado com o diálogo aberto: s = sim, n/ESC/Alt Gr = não.
+ * Devolve sempre 0 (a tecla não vai para o bolsh). */
+static int dialogo_tecla(int tecla, int solto)
+{
+    if (solto)
+        return 0;
+
+    if (tecla == 0x1F) {          /* s */
+        saida_pedida = 1;
+    } else if (tecla == 0x31 ||   /* n */
+               tecla == 0x01 ||   /* ESC */
+               tecla == KEYCODE_ALT_GR) {
+        dialogo.ativo = 0;
+        dialogo_redesenhar();
+    }
+
+    return 0;
+}
+
+/* Mouse com o diálogo aberto: só ele recebe os eventos. */
+static void dialogo_processar_mouse(int botoes)
+{
+    int eventos = janela_mouse(&dialogo.janela, mouse.x, mouse.y, botoes);
+
+    if (eventos & (JANELA_EVENTO_MOVIDA | JANELA_EVENTO_REDIMENSIONADA))
+        dialogo_mudou = 1;
+
+    int agora = (botoes & 0x01) != 0;
+    int antes = (dialogo.botoes_antes & 0x01) != 0;
+    dialogo.botoes_antes = botoes;
+
+    if (!agora || antes)
+        return;
+
+    int sim_x, sim_y, nao_x, nao_y;
+    botoes_geometria(&dialogo.janela, &sim_x, &sim_y, &nao_x, &nao_y);
+
+    if (mouse.x >= sim_x && mouse.x < sim_x + BOTAO_LARGURA &&
+        mouse.y >= sim_y && mouse.y < sim_y + BOTAO_ALTURA) {
+        saida_pedida = 1;
+    } else if (mouse.x >= nao_x && mouse.x < nao_x + BOTAO_LARGURA &&
+               mouse.y >= nao_y && mouse.y < nao_y + BOTAO_ALTURA) {
+        dialogo.ativo = 0;
+        dialogo_mudou = 1;
+    }
 }
 
 /* -------------------------------------------------------------------------
@@ -393,6 +674,13 @@ static int tecla_ctrl;
 static int tecla_caps;
 static int tecla_prefixo;
 
+/* Linhas por Page Up/Page Down: uma tela menos uma de sobreposição. */
+static int tamanho_pagina(void)
+{
+    int linhas = janela_texto_linhas(&janela);
+    return linhas > 1 ? linhas - 1 : 1;
+}
+
 /* Processa um código de tecla. Retorna 1 quando Alt Gr é pressionada
  * (hora de sair). */
 static int teclado_processar(unsigned char codigo)
@@ -404,6 +692,18 @@ static int teclado_processar(unsigned char codigo)
 
     int solto = codigo & 0x80;
     int tecla = codigo & 0x7F;
+
+    /* Diálogo aberto: captura o teclado (s = sim, n/ESC/Alt Gr = não). */
+    if (dialogo.ativo) {
+        int prefixo = tecla_prefixo;
+        tecla_prefixo = 0;
+
+        if (prefixo)
+            return tecla == SCANCODE_ALT_GR && !solto
+                       ? dialogo_tecla(KEYCODE_ALT_GR, 0) : 0;
+
+        return dialogo_tecla(tecla, solto);
+    }
 
     if (tecla_prefixo) {
         tecla_prefixo = 0;
@@ -417,7 +717,9 @@ static int teclado_processar(unsigned char codigo)
             case 0x4D: sequencia = "\033[C"; break;  /* direita */
             case 0x4B: sequencia = "\033[D"; break;  /* esquerda */
             case 0x47: sequencia = "\033[H"; break;  /* home */
+            case 0x49: rolar_tela(-tamanho_pagina()); break; /* page up */
             case 0x4F: sequencia = "\033[F"; break;  /* end */
+            case 0x51: rolar_tela(tamanho_pagina()); break;  /* page down */
             case 0x53: sequencia = "\033[3~"; break; /* delete */
             case SCANCODE_ALT_GR:
                 return 1; /* Alt Gr encerra o sergra */
@@ -455,7 +757,9 @@ static int teclado_processar(unsigned char codigo)
         case KEYCODE_DIREITA:  sequencia = "\033[C"; break;
         case KEYCODE_ESQUERDA: sequencia = "\033[D"; break;
         case KEYCODE_HOME:     sequencia = "\033[H"; break;
+        case KEYCODE_PAGEUP:   rolar_tela(-tamanho_pagina()); return 0;
         case KEYCODE_END:      sequencia = "\033[F"; break;
+        case KEYCODE_PAGEDOWN: rolar_tela(tamanho_pagina()); return 0;
         case KEYCODE_DELETE:   sequencia = "\033[3~"; break;
         case KEYCODE_ALT_GR:
             return 1; /* Alt Gr encerra o sergra */
@@ -514,13 +818,25 @@ static int ler_teclado(int fd_terminal)
  * Mouse
  * ------------------------------------------------------------------------- */
 
-static void processar_mouse(int botoes, int dx, int dy)
+static void processar_mouse(int botoes, int dx, int dy, int dz)
 {
     bolinha_restaurar();
+
+    /* Roda do mouse: rola o histórico do terminal, uma linha por dente. */
+    if (dz != 0 && !dialogo.ativo)
+        rolar_tela(-dz);
 
     mouse.x = limitar(mouse.x + dx, 0, grafica_largura() - 1);
     mouse.y = limitar(mouse.y - dy, 0, grafica_altura() - 1); /* y inverte */
     mouse.botoes = botoes;
+
+    /* Com o diálogo aberto, só ele recebe o mouse. */
+    if (dialogo.ativo) {
+        dialogo_processar_mouse(botoes);
+        bolinha.x = mouse.x;
+        bolinha.y = mouse.y;
+        return;
+    }
 
     int eventos = janela_mouse(&janela, mouse.x, mouse.y, botoes);
 
@@ -545,19 +861,48 @@ static void processar_mouse(int botoes, int dx, int dy)
  * mouse (redesenhar a cada pacote deixava o arrasto lento e piscando). */
 static void finalizar_mouse(void)
 {
-    if (mudanca_pendente != 0)
+    if (dialogo_mudou != 0) {
+        /* Mudança no diálogo (abriu, fechou, moveu): redesenha tudo. */
+        invalidar_texto();
         janela_desenhar(&janela);
+        if (dialogo.ativo)
+            janela_desenhar(&dialogo.janela);
+    } else if (mudanca_pendente != 0) {
+        janela_desenhar(&janela);
+    }
+
     mudanca_pendente = JANELA_EVENTO_NENHUM;
+    dialogo_mudou = 0;
 
     bolinha_desenhar();
 }
 
-/* Lê os bytes do mouse e monta os pacotes de 3 bytes do protocolo:
- * byte 0 = botões, byte 1 = deslocamento x, byte 2 = y. */
+/* Liga o modo IMPS/2 do mousedev: pacotes de 4 bytes, com a roda no
+ * último. A sequência é a padrão de mouse PS/2 (taxas 200, 100 e 80). */
+static void habilitar_roda(void)
+{
+    static const unsigned char sequencia[] = { 0xF3, 200, 0xF3, 100, 0xF3, 80 };
+    unsigned char resposta[32];
+
+    if (write(mouse.fd, sequencia, sizeof sequencia) != (ssize_t)sizeof sequencia)
+        return;
+
+    /* O mousedev responde aos comandos PS/2; descarta as respostas para
+     * não confundi-las com pacotes do mouse. */
+    while (read(mouse.fd, resposta, sizeof resposta) > 0)
+        ;
+
+    mouse.rodinha = 1;
+}
+
+/* Lê os bytes do mouse e monta os pacotes do protocolo:
+ * byte 0 = botões, byte 1 = deslocamento x, byte 2 = y e, no modo
+ * IMPS/2, byte 3 = roda (positivo para cima). */
 static void ler_mouse(void)
 {
     unsigned char dados[16];
     ssize_t lidos = read(mouse.fd, dados, sizeof dados);
+    int tamanho = mouse.rodinha ? 4 : 3;
 
     if (lidos <= 0)
         return;
@@ -568,14 +913,15 @@ static void ler_mouse(void)
             continue;
 
         mouse.pacote[mouse.posicao++] = dados[i];
-        if (mouse.posicao < 3)
+        if (mouse.posicao < tamanho)
             continue;
 
         mouse.posicao = 0;
         int botoes = mouse.pacote[0] & 0x07;
         int dx = (signed char)mouse.pacote[1];
         int dy = (signed char)mouse.pacote[2];
-        processar_mouse(botoes, dx, dy);
+        int dz = mouse.rodinha ? (signed char)mouse.pacote[3] : 0;
+        processar_mouse(botoes, dx, dy, dz);
     }
 
     finalizar_mouse();
@@ -615,10 +961,6 @@ static void ler_saida_bolsh(void)
  * Laço principal
  * ------------------------------------------------------------------------- */
 
-/* Pedido de saída por sinal ou pelo botão X: a janela encerra pelo
- * caminho normal, restaurando o console de texto. */
-static volatile sig_atomic_t saida_pedida;
-
 static void pedir_saida(int sinal)
 {
     (void)sinal;
@@ -638,11 +980,11 @@ static void preparar_saida_por_sinal(void)
     sigaction(SIGINT, &acao, NULL);
 }
 
-/* Botão X da janela: no bolsh, fecha o servidor gráfico. */
+/* Botão X da janela: pergunta antes de fechar o servidor gráfico. */
 static void janela_fechar(Janela *propria)
 {
     (void)propria;
-    saida_pedida = 1;
+    dialogo_abrir();
 }
 
 static void laco(int fd_terminal)
@@ -742,7 +1084,10 @@ int main(int argc, char **argv)
         janela_desenhar(&janela);
         bolinha_desenhar();
 
-        mouse.fd = open(MOUSE, O_RDONLY | O_NONBLOCK);
+        /* Leitura e escrita: a escrita liga o modo IMPS/2 (roda) do mousedev. */
+        mouse.fd = open(MOUSE, O_RDWR | O_NONBLOCK);
+        if (mouse.fd >= 0)
+            habilitar_roda();
 
         laco(fd_terminal);
 

@@ -20,6 +20,10 @@ void tela_iniciar(void)
 void tela_encerrar(void)
 {
     terminal_modo_normal(STDIN_FILENO);
+
+    /* Deixa a tela limpa: o prompt do shell volta ao topo e não escreve
+     * por cima do menu do instalador. */
+    terminal_limpar();
 }
 
 void tela_limpar(void)

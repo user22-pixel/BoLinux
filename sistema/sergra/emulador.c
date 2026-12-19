@@ -21,6 +21,7 @@ void emu_iniciar(Emulador *emu, int colunas, int linhas)
 {
     memset(emu, 0, sizeof *emu);
     emu_redimensionar(emu, colunas, linhas);
+    emu->seguir = 1;
 }
 
 static int limitar(int valor, int minimo, int maximo)
@@ -32,10 +33,13 @@ static int limitar(int valor, int minimo, int maximo)
     return valor;
 }
 
+static void ajustar_topo(Emulador *emu);
+
 void emu_redimensionar(Emulador *emu, int colunas, int linhas)
 {
     emu->colunas = limitar(colunas, 1, EMU_COLUNAS_MAX);
     emu->linhas = limitar(linhas, 1, EMU_LINHAS_MAX);
+    ajustar_topo(emu);
 }
 
 /* Rola o histórico uma linha para cima quando o cursor passa do fim. */
@@ -54,15 +58,21 @@ static void rolar(Emulador *emu)
         emu->topo--;
 }
 
-/* Garante que a linha do cursor aparece na área visível. */
+/* Mantém a área visível válida: acompanha a saída no modo normal e
+ * respeita a rolagem manual quando o usuário subiu pelo histórico. */
 static void ajustar_topo(Emulador *emu)
 {
-    if (emu->cursor_linha < emu->topo)
-        emu->topo = emu->cursor_linha;
-    if (emu->cursor_linha >= emu->topo + emu->linhas)
-        emu->topo = emu->cursor_linha - emu->linhas + 1;
-    if (emu->topo > EMU_LINHAS_MAX - emu->linhas)
-        emu->topo = EMU_LINHAS_MAX - emu->linhas;
+    int maximo = emu->cursor_linha - emu->linhas + 1;
+
+    if (maximo < 0)
+        maximo = 0;
+    if (maximo > EMU_LINHAS_MAX - emu->linhas)
+        maximo = EMU_LINHAS_MAX - emu->linhas;
+
+    if (emu->seguir)
+        emu->topo = maximo;
+    if (emu->topo > maximo)
+        emu->topo = maximo;
     if (emu->topo < 0)
         emu->topo = 0;
 }
@@ -154,25 +164,37 @@ static void executar_csi(Emulador *emu, char comando)
                                      EMU_COLUNAS_MAX - 1);
         break;
     case 'J':
-        if (linha == 2) {
+        /* ED: sem parâmetro vale 0 (do cursor até o fim da tela). */
+        switch (parametro(emu, 0, 0)) {
+        case 2:
             for (int i = 0; i < EMU_LINHAS_MAX; i++)
                 limpar_linha(emu, i);
             emu->cursor_linha = 0;
             emu->cursor_coluna = 0;
             emu->topo = 0;
-        } else if (linha == 0) {
+            break;
+        case 0:
             for (int c = emu->cursor_coluna; c < EMU_COLUNAS_MAX; c++)
                 emu->celulas[emu->cursor_linha][c] = 0;
             for (int l = emu->cursor_linha + 1; l < EMU_LINHAS_MAX; l++)
                 limpar_linha(emu, l);
+            break;
         }
         break;
     case 'K':
-        if (linha == 0) {
+        /* EL: sem parâmetro vale 0 (do cursor até o fim da linha). */
+        switch (parametro(emu, 0, 0)) {
+        case 0:
             for (int c = emu->cursor_coluna; c < EMU_COLUNAS_MAX; c++)
                 emu->celulas[emu->cursor_linha][c] = 0;
-        } else if (linha == 2) {
+            break;
+        case 1:
+            for (int c = 0; c <= emu->cursor_coluna && c < EMU_COLUNAS_MAX; c++)
+                emu->celulas[emu->cursor_linha][c] = 0;
+            break;
+        case 2:
             limpar_linha(emu, emu->cursor_linha);
+            break;
         }
         break;
     default:
@@ -330,4 +352,36 @@ int emu_cursor_coluna(const Emulador *emu)
     if (emu_cursor_linha(emu) < 0 || emu->cursor_coluna >= emu->colunas)
         return -1;
     return emu->cursor_coluna;
+}
+
+int emu_rolar(Emulador *emu, int linhas)
+{
+    int anterior = emu->topo;
+    int maximo = emu->cursor_linha - emu->linhas + 1;
+
+    if (maximo < 0)
+        maximo = 0;
+    if (maximo > EMU_LINHAS_MAX - emu->linhas)
+        maximo = EMU_LINHAS_MAX - emu->linhas;
+
+    emu->topo += linhas;
+    if (emu->topo > maximo)
+        emu->topo = maximo;
+    if (emu->topo < 0)
+        emu->topo = 0;
+
+    /* No fim do histórico, volta a acompanhar a saída. */
+    emu->seguir = emu->topo >= maximo;
+
+    return emu->topo != anterior;
+}
+
+int emu_topo(const Emulador *emu)
+{
+    return emu->topo;
+}
+
+int emu_total(const Emulador *emu)
+{
+    return emu->cursor_linha + 1;
 }

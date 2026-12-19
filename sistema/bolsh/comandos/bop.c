@@ -5,7 +5,6 @@
  * (HTTPS), confere a assinatura Ed25519 com a chave pública e lista ou
  * instala os pacotes.
  *
- *   bop buscar [texto]   busca e lista os pacotes (numerados)
  *   bop listar           lista todos os pacotes
  *   bop instalar <n>     baixa e instala o pacote de número n
  *
@@ -16,7 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -27,6 +26,9 @@
 #define CATALOGO "/configuracoes/catalogo.bop"
 #define CACHE "/cache"
 #define MAXIMO_ITENS 128
+/* Mensagens de erro carregam caminhos de até ~600 bytes (catálogo, cache,
+ * chave pública); 1024 comporta todos sem truncar. */
+#define TAMANHO_ERRO 1024
 
 typedef struct {
     char nome[64];
@@ -271,6 +273,40 @@ static int obter_indice(const Repositorio *repo, char *caminho_indice,
 
 /* ------------------------------- Listagem ------------------------------- */
 
+/* Largura do terminal em colunas (80 quando não dá para saber). */
+static size_t largura_terminal(void)
+{
+    struct winsize tamanho;
+
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &tamanho) == 0 && tamanho.ws_col > 0)
+        return tamanho.ws_col;
+
+    return 80;
+}
+
+/* Imprime a descrição cortada para caber em "disponivel" colunas, sem
+ * partir um caractere UTF-8 no meio (o console do BoLinux é UTF-8). */
+static void imprimir_descricao(const char *texto, size_t disponivel)
+{
+    size_t tamanho = strlen(texto);
+
+    if (tamanho <= disponivel) {
+        printf("%s\n", texto);
+        return;
+    }
+
+    if (disponivel == 0) {
+        printf("\n");
+        return;
+    }
+
+    size_t corte = disponivel - 1; /* reserva a coluna da reticência */
+    while (corte > 0 && ((unsigned char)texto[corte] & 0xC0) == 0x80)
+        corte--;
+
+    printf("%.*s…\n", (int)corte, texto);
+}
+
 static void visitar(void *contexto, const PacoteResumo *pacote)
 {
     Coleta *coleta = contexto;
@@ -291,15 +327,6 @@ static int coletar(const char *caminho_indice, const char *repositorio, Coleta *
     return pacote_indice_visitar(caminho_indice, visitar, coleta) < 0 ? -1 : 0;
 }
 
-static int filtrar(const Item *item, const char *filtro)
-{
-    if (filtro == NULL || *filtro == '\0')
-        return 1;
-    return strcasestr(item->pacote.nome, filtro) != NULL ||
-           strcasestr(item->pacote.descricao, filtro) != NULL;
-}
-
-/* Prepara catálogo, índice e lista. */
 static int carregar(Repositorio *repo, Coleta *coleta, char *erro, size_t tamanho_erro)
 {
     if (ler_catalogo(repo) != 0) {
@@ -322,13 +349,11 @@ static int carregar(Repositorio *repo, Coleta *coleta, char *erro, size_t tamanh
 
 /* -------------------------------- Comandos ------------------------------ */
 
-static int buscar(int argc, char **argv)
+static int listar(void)
 {
-    const char *filtro = argc > 1 ? argv[1] : NULL;
-
     Repositorio repo;
     Coleta coleta;
-    char erro[256] = "";
+    char erro[TAMANHO_ERRO] = "";
 
     printf("Consultando o repositório...\n\n");
 
@@ -337,26 +362,30 @@ static int buscar(int argc, char **argv)
         return 1;
     }
 
-    if (filtro != NULL)
-        printf("Busca por \"%s\" em %s:\n\n", filtro, repo.nome);
-    else
-        printf("Pacotes disponíveis em %s:\n\n", repo.nome);
+    printf("Pacotes disponíveis em %s:\n\n", repo.nome);
 
-    int mostrados = 0;
+    size_t largura = largura_terminal();
+    /* Deixa a última coluna livre: o console não quebra a linha sozinho. */
+    if (largura > 1)
+        largura--;
 
     for (int i = 0; i < coleta.total; i++) {
         const Item *item = &coleta.itens[i];
 
-        if (!filtrar(item, filtro))
-            continue;
+        /* Só o essencial na linha: número, nome, versão e descrição.
+         * Arquitetura e data aparecem na confirmação do "bop instalar". */
+        char cabecalho[64];
+        int escrito = snprintf(cabecalho, sizeof cabecalho,
+                               "  %3d. %-16.16s %-8.8s ",
+                               i + 1, item->pacote.nome, item->pacote.versao);
+        size_t ocupado = escrito > 0 ? (size_t)escrito : 0;
 
-        printf("  %2d. %-16s %-8s %-8s %-10.10s %s\n", i + 1, item->pacote.nome,
-               item->pacote.versao, item->pacote.arquitetura,
-               item->pacote.data, item->pacote.descricao);
-        mostrados++;
+        printf("%s", cabecalho);
+        imprimir_descricao(item->pacote.descricao,
+                           largura > ocupado ? largura - ocupado : 0);
     }
 
-    printf("\n%d pacote(s) encontrado(s).\n", mostrados);
+    printf("\n%d pacote(s) encontrado(s).\n", coleta.total);
     return 0;
 }
 
@@ -373,11 +402,23 @@ static int confirmar(const char *pergunta)
     return resposta[0] == 's' || resposta[0] == 'S';
 }
 
+/* "2026-12-19T17:16:30Z" -> "19/12/2026 17:16" (padrão brasileiro). */
+static void formatar_data(const char *iso, char *saida, size_t tamanho)
+{
+    int ano, mes, dia, hora = 0, minuto = 0;
+
+    if (sscanf(iso, "%d-%d-%dT%d:%d", &ano, &mes, &dia, &hora, &minuto) >= 3)
+        snprintf(saida, tamanho, "%02d/%02d/%d %02d:%02d",
+                 dia, mes, ano, hora, minuto);
+    else
+        snprintf(saida, tamanho, "%s", iso);
+}
+
 static int instalar(int argc, char **argv)
 {
     if (argc < 2) {
         printf("Uso: bop instalar <número>\n");
-        printf("O número é o da listagem do \"bop buscar\".\n");
+        printf("O número é o da listagem do \"bop listar\".\n");
         return 2;
     }
 
@@ -385,7 +426,7 @@ static int instalar(int argc, char **argv)
 
     Repositorio repo;
     Coleta coleta;
-    char erro[256] = "";
+    char erro[TAMANHO_ERRO] = "";
 
     printf("Consultando o repositório...\n\n");
 
@@ -395,18 +436,21 @@ static int instalar(int argc, char **argv)
     }
 
     if (numero < 1 || numero > coleta.total) {
-        printf("bop: número inválido: %d (use \"bop buscar\": 1 a %d)\n",
+        printf("bop: número inválido: %d (use \"bop listar\": 1 a %d)\n",
                numero, coleta.total);
         return 1;
     }
 
     const Item *item = &coleta.itens[numero - 1];
 
-    printf("Pacote:      %s %s (%s)\n", item->pacote.nome,
-           item->pacote.versao, item->pacote.arquitetura);
-    printf("Repositório: %s\n", item->repositorio);
-    printf("Data:        %s\n", item->pacote.data);
-    printf("Descrição:   %s\n\n", item->pacote.descricao);
+    char data[32];
+    formatar_data(item->pacote.data, data, sizeof data);
+
+    /* O nome mostrado é a build que vai ser instalada. */
+    printf("Pacote:      %s\n", item->pacote.build[0] != '\0'
+                                   ? item->pacote.build
+                                   : item->pacote.nome);
+    printf("Data:        %s\n\n", data);
 
     if (!confirmar("Confirma a instalação?")) {
         printf("Instalação cancelada.\n");
@@ -476,31 +520,24 @@ static int instalar(int argc, char **argv)
     return 0;
 }
 
-static void uso(void)
+void bop_ajuda(const char *prefixo)
 {
-    printf("Uso: bop <buscar|listar|instalar>\n\n");
-    printf("  buscar [texto]   Busca e lista os pacotes do repositório.\n");
-    printf("  listar           Lista todos os pacotes.\n");
-    printf("  instalar <n>     Baixa e instala o pacote de número n.\n");
+    printf("  %s%-18s %s\n", prefixo, "listar",       "Lista todos os pacotes.");
+    printf("  %s%-18s %s\n", prefixo, "instalar <n>", "Baixa e instala o pacote de número n.");
 }
 
 int cmd_bop(int argc, char **argv)
 {
-    if (argc < 2) {
-        uso();
-        return 2;
-    }
-
-    if (strcmp(argv[1], "buscar") == 0)
-        return buscar(argc - 1, argv + 1);
+    if (argc < 2)
+        return comando_invalido("bop");
 
     if (strcmp(argv[1], "listar") == 0)
-        return buscar(1, argv + 1);
+        return listar();
 
     if (strcmp(argv[1], "instalar") == 0)
         return instalar(argc - 1, argv + 1);
 
-    printf("bop: subcomando desconhecido: %s\n\n", argv[1]);
-    uso();
-    return 2;
+    char nome[256];
+    snprintf(nome, sizeof nome, "bop %s", argv[1]);
+    return comando_invalido(nome);
 }

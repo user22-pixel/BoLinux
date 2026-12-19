@@ -30,6 +30,9 @@ CONFIG_STRICT_DEVMEM=n
 CONFIG_INPUT=y
 CONFIG_INPUT_KEYBOARD=y
 CONFIG_KEYBOARD_ATKBD=y
+# Teclado virtual do rodamouse (roda do mouse rola o console de texto)
+CONFIG_INPUT_MISC=y
+CONFIG_INPUT_UINPUT=y
 
 # Mouse PS/2 do sergra: o driver do kernel cuida do hardware e entrega os
 # eventos ao espaço de usuário em /dev/input/mice (mousedev).
@@ -46,6 +49,8 @@ CONFIG_BINFMT_SCRIPT=y
 CONFIG_BLOCK=y
 CONFIG_ATA=y
 CONFIG_ATA_PIIX=y
+# SATA (AHCI): controlador padrão do VirtualBox e comum em máquinas reais
+CONFIG_SATA_AHCI=y
 CONFIG_SCSI=y
 CONFIG_BLK_DEV_SD=y
 CONFIG_VFAT_FS=y
@@ -97,6 +102,10 @@ CONFIG_E1000=y
 CONFIG_E1000E=y
 CONFIG_NET_VENDOR_REALTEK=y
 CONFIG_8139TOO=y
+# Placas comuns em outros emuladores/hipervisores:
+# PCnet (padrão do VirtualBox) e NE2000 PCI (Limbo e emuladores antigos)
+CONFIG_PCNET32=y
+CONFIG_NE2K_PCI=y
 CONFIG_VIRTIO=y
 CONFIG_VIRTIO_PCI=y
 CONFIG_VIRTIO_NET=y

@@ -33,4 +33,13 @@ int cmd_sair(int argc, char **argv);
 int cmd_boinstall(int argc, char **argv);
 int cmd_bop(int argc, char **argv);
 
+/* Ajuda detalhada do bop (os subcomandos), mostrada pelo "ajuda" logo
+ * abaixo do bop e pelo "bop" sem argumentos. "prefixo" é "bop " na lista
+ * do ajuda (comandos completos) e "" no uso do próprio bop. */
+void bop_ajuda(const char *prefixo);
+
+/* Mensagem padrão de comando inválido/inexistente (usada pelo shell e
+ * pelos comandos com subcomandos, como o bop). Devolve 127. */
+int comando_invalido(const char *nome);
+
 #endif /* BOLINUX_COMANDOS_H */

@@ -235,8 +235,14 @@ compilar_programas() {
         "$DIR_BIB/libterminal.bib" \
         "$DIR_BIB/libbo.bib"
 
+    # Auxiliar da roda do mouse no console de texto: lê a roda e injeta
+    # Shift+Page Up/Page Down por um teclado virtual (uinput).
+    gcc "${ligar[@]}" "${inc[@]}" \
+        -o "$ARVORE/programas/rodamouse" \
+        "$RAIZ/sistema/rodamouse/rodamouse.c"
+
     strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra" \
-        "$ARVORE/programas/boinstall"
+        "$ARVORE/programas/boinstall" "$ARVORE/programas/rodamouse"
     ok "Bibliotecas e programas compilados."
 }
 
@@ -346,7 +352,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.7.2026 - compilação"
+    info "BoLinux v0.1 Build 0.8.2026 - compilação"
     verificar_dependencias
     montar_arvore
     compilar_kernel

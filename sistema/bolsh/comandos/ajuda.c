@@ -21,17 +21,9 @@ static int ocultar(const Comando *comando)
 
 int cmd_ajuda(int argc, char **argv)
 {
-    if (argc > 1) {
-        const Comando *comando = comando_buscar(argv[1]);
-
-        if (comando == NULL || ocultar(comando)) {
-            printf("ajuda: comando desconhecido: %s\n", argv[1]);
-            return 1;
-        }
-
-        printf("%s - %s\n", comando->nome, comando->descricao);
-        return 0;
-    }
+    /* A ajuda é sempre a lista completa: não há "ajuda <comando>". */
+    (void)argc;
+    (void)argv;
 
     size_t total = 0;
     const Comando *lista = comandos_lista(&total);
@@ -40,9 +32,13 @@ int cmd_ajuda(int argc, char **argv)
     for (size_t i = 0; i < total; i++) {
         if (ocultar(&lista[i]))
             continue;
+        /* O bop entra completo: bop listar e bop instalar. */
+        if (strcmp(lista[i].nome, "bop") == 0) {
+            bop_ajuda("bop ");
+            continue;
+        }
         printf("  %-14s %s\n", lista[i].nome, lista[i].descricao);
     }
 
-    printf("\nDica: use \"ajuda <comando>\" para saber mais sobre um comando.\n");
     return 0;
 }

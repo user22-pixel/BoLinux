@@ -439,7 +439,12 @@ int pacote_extrair(const char *caminho, const char *destino)
         }
 
         char completo[1024];
-        snprintf(completo, sizeof completo, "%s/%s", destino, entrada->caminho);
+        int escrito = snprintf(completo, sizeof completo, "%s/%s", destino, entrada->caminho);
+        if (escrito < 0 || (size_t)escrito >= sizeof completo) {
+            /* Caminho maior que o buffer: nunca gravar em caminho errado. */
+            resultado = -1;
+            break;
+        }
 
         if (criar_diretorios(completo) != 0) {
             resultado = -1;
@@ -531,6 +536,8 @@ int pacote_indice_visitar(const char *caminho, PacoteVisita visita, void *contex
             snprintf(resumo.nome, sizeof resumo.nome, "%.63s", valor);
         else if (campo(texto, "versao", valor, sizeof valor))
             snprintf(resumo.versao, sizeof resumo.versao, "%.63s", valor);
+        else if (campo(texto, "build", valor, sizeof valor))
+            snprintf(resumo.build, sizeof resumo.build, "%.31s", valor);
         else if (campo(texto, "arquitetura", valor, sizeof valor))
             snprintf(resumo.arquitetura, sizeof resumo.arquitetura, "%.31s", valor);
         else if (campo(texto, "data", valor, sizeof valor))

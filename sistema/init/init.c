@@ -248,6 +248,18 @@ static int ativar_modo_ao_vivo(void)
     return 0;
 }
 
+/* Roda do mouse no console de texto: o auxiliar injeta Shift+Page Up/Down
+ * no console de vídeo (o sergra, quando ativo, trata a roda sozinho). */
+static void iniciar_rodamouse(void)
+{
+    pid_t pid = fork();
+
+    if (pid == 0) {
+        execl("/programas/rodamouse", "rodamouse", (char *)NULL);
+        _exit(127);
+    }
+}
+
 static void preparar_diretorios(void)
 {
     mkdir("/dis", 0755);
@@ -375,6 +387,7 @@ int main(void)
 
     exibir_identificacao();
     preparar_sistemas_de_arquivos();
+    iniciar_rodamouse();
 
     printf("[init] Abrindo terminais interativos...\n");
 

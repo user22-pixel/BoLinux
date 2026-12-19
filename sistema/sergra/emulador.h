@@ -23,6 +23,7 @@ typedef struct Emulador {
     int cursor_linha;          /* posição lógica do cursor no histórico */
     int cursor_coluna;
     int topo;                  /* primeira linha do histórico exibida */
+    int seguir;                /* 1 = acompanha a saída; 0 = rolagem manual */
 
     /* Montagem das sequências de escape (ESC [ parâmetros letra). */
     int estado;
@@ -52,5 +53,13 @@ uint32_t emu_caractere(const Emulador *emu, int linha, int coluna);
 /* Posição do cursor na área visível, ou -1 se estiver fora dela. */
 int emu_cursor_linha(const Emulador *emu);
 int emu_cursor_coluna(const Emulador *emu);
+
+/* Rola o histórico exibido (negativo = para cima). Ao chegar ao fim,
+ * volta a acompanhar a saída. Devolve 1 quando a posição mudou. */
+int emu_rolar(Emulador *emu, int linhas);
+
+/* Primeira linha exibida e total de linhas com conteúdo. */
+int emu_topo(const Emulador *emu);
+int emu_total(const Emulador *emu);
 
 #endif /* BOLINUX_EMULADOR_H */
