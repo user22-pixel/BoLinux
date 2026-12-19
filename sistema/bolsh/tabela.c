@@ -11,6 +11,7 @@ static const Comando tabela[] = {
     { "sergra -bolsh", "Abre o bolsh em uma janela do servidor gráfico", cmd_sergra },
     { "sair",      "Sai da janela do sergra (só existe dentro dela)",     cmd_sair },
     { "boinstall", "Instalador do BoLinux no disco (menu de terminal)",    cmd_boinstall },
+    { "bop",       "Busca e lista pacotes nos repositórios",               cmd_bop },
 };
 
 static const size_t total = sizeof(tabela) / sizeof(tabela[0]);

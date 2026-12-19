@@ -95,33 +95,10 @@ static int montados_atuais(unsigned int *maiores, unsigned int *menores, int max
     return total;
 }
 
-int disco_raiz(char *caminho, size_t tamanho)
+/* Procura em /dis o dispositivo de bloco com o par major:minor dado. */
+static int dispositivo_em_dis(unsigned int maior, unsigned int menor,
+                             char *caminho, size_t tamanho)
 {
-    FILE *arquivo = abrir_mountinfo();
-    if (arquivo == NULL)
-        return 0;
-
-    char linha[1024];
-    unsigned int maior_raiz = 0, menor_raiz = 0;
-    int achou_raiz = 0;
-
-    while (fgets(linha, sizeof linha, arquivo) != NULL) {
-        unsigned int maior, menor;
-        char ponto[512];
-
-        if (sscanf(linha, "%*d %*d %u:%u %*s %511s", &maior, &menor, ponto) == 3 &&
-            strcmp(ponto, "/") == 0) {
-            maior_raiz = maior;
-            menor_raiz = menor;
-            achou_raiz = 1;
-            break;
-        }
-    }
-    fclose(arquivo);
-
-    if (!achou_raiz)
-        return 0;
-
     DIR *diretorio = opendir("/dis");
     if (diretorio == NULL)
         return 0;
@@ -136,8 +113,8 @@ int disco_raiz(char *caminho, size_t tamanho)
         snprintf(completo, sizeof completo, "/dis/%.20s", entrada->d_name);
         if (stat(completo, &info) != 0 || !S_ISBLK(info.st_mode))
             continue;
-        if ((unsigned int)major(info.st_rdev) == maior_raiz &&
-            (unsigned int)minor(info.st_rdev) == menor_raiz) {
+        if ((unsigned int)major(info.st_rdev) == maior &&
+            (unsigned int)minor(info.st_rdev) == menor) {
             snprintf(encontrado, sizeof encontrado, "%.31s", entrada->d_name);
             break;
         }
@@ -149,6 +126,47 @@ int disco_raiz(char *caminho, size_t tamanho)
 
     snprintf(caminho, tamanho, "/dis/%s", encontrado);
     return 1;
+}
+
+int disco_raiz(char *caminho, size_t tamanho)
+{
+    FILE *arquivo = abrir_mountinfo();
+    if (arquivo == NULL)
+        return 0;
+
+    /* A raiz "/" é a montagem principal. No modo ao vivo a raiz é a
+     * memória RAM (tmpfs) e a imagem do BoLinux.img fica montada em
+     * /imagem: nesse caso o disco em uso é o da imagem. */
+    static const char *pontos[] = { "/", "/imagem" };
+
+    for (size_t ponto = 0; ponto < sizeof pontos / sizeof pontos[0]; ponto++) {
+        unsigned int maior = 0, menor = 0;
+        int achou = 0;
+
+        rewind(arquivo);
+        char linha[1024];
+
+        while (fgets(linha, sizeof linha, arquivo) != NULL) {
+            unsigned int m, n;
+            char alvo[512];
+
+            if (sscanf(linha, "%*d %*d %u:%u %*s %511s", &m, &n, alvo) == 3 &&
+                strcmp(alvo, pontos[ponto]) == 0) {
+                maior = m;
+                menor = n;
+                achou = 1;
+                break;
+            }
+        }
+
+        if (achou && dispositivo_em_dis(maior, menor, caminho, tamanho)) {
+            fclose(arquivo);
+            return 1;
+        }
+    }
+
+    fclose(arquivo);
+    return 0;
 }
 
 int disco_ativo(char *caminho, size_t tamanho)

@@ -1,17 +1,25 @@
 /* BoLinux - processo init (PID 1).
  *
  * Responsabilidades desta primeira versão:
+ *   - escolher o modo de execução: ao vivo (RAM) ou instalado (disco);
  *   - montar os sistemas de arquivos virtuais (/dis e /info);
  *   - definir o nome da máquina;
  *   - exibir a identificação da distribuição;
  *   - abrir um terminal interativo (bolsh) nos consoles disponíveis;
  *   - recolher processos encerrados e reabrir o terminal (como um getty).
  *
+ * No modo ao vivo (BoLinux.img) o sistema é copiado para um tmpfs e a
+ * raiz passa a ser a memória RAM: nada é gravado no disco e as alterações
+ * somem ao reiniciar. A imagem original fica montada somente leitura em
+ * /imagem. No sistema instalado a raiz é a partição do disco e as
+ * alterações são gravadas nela.
+ *
  * O bolsh é um programa de espaço de usuário totalmente separado do
  * kernel: o init apenas o inicia com execve (chamada de sistema). O
  * kernel não contém nem conhece o shell.
  */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -20,15 +28,23 @@
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
+#include "disco.h"
 #include "versao.h"
 
 #define SHELL_PADRAO "/programas/bolsh"
+
+/* No modo ao vivo a árvore do BoLinux.img é copiada para cá (tmpfs) e a
+ * imagem original passa a ficar em /imagem, somente leitura. */
+#define PONTO_RAM    "/memoria"
+#define PONTO_IMAGEM "/imagem"
 
 struct Terminal {
     const char *caminho;
@@ -60,6 +76,178 @@ static void montar(const char *fonte, const char *alvo, const char *tipo)
     }
 }
 
+/* Junta um nome a um caminho base ("/" vira "/nome"). */
+static void juntar(char *saida, size_t tamanho, const char *base, const char *nome)
+{
+    if (strcmp(base, "/") == 0)
+        snprintf(saida, tamanho, "/%s", nome);
+    else
+        snprintf(saida, tamanho, "%s/%s", base, nome);
+}
+
+/* Copia um arquivo comum preservando o modo. */
+static int copiar_arquivo(const char *origem, const char *destino, const struct stat *info)
+{
+    int fonte = open(origem, O_RDONLY);
+    if (fonte < 0)
+        return -1;
+
+    int alvo = open(destino, O_WRONLY | O_CREAT | O_TRUNC, info->st_mode & 07777);
+    if (alvo < 0) {
+        close(fonte);
+        return -1;
+    }
+
+    char buffer[65536];
+    int resultado = 0;
+
+    for (;;) {
+        ssize_t lidos = read(fonte, buffer, sizeof buffer);
+        if (lidos < 0 && errno == EINTR)
+            continue;
+        if (lidos <= 0) {
+            if (lidos < 0)
+                resultado = -1;
+            break;
+        }
+
+        ssize_t feito = 0;
+        while (feito < lidos) {
+            ssize_t pedaco = write(alvo, buffer + feito, (size_t)(lidos - feito));
+            if (pedaco < 0 && errno == EINTR)
+                continue;
+            if (pedaco <= 0) {
+                resultado = -1;
+                break;
+            }
+            feito += pedaco;
+        }
+        if (resultado != 0)
+            break;
+    }
+
+    if (resultado == 0 && fchmod(alvo, info->st_mode & 07777) != 0)
+        resultado = -1;
+
+    close(alvo);
+    close(fonte);
+    return resultado;
+}
+
+/* Copia recursivamente a árvore do sistema. No primeiro nível pula os
+ * sistemas de arquivos montados (/dev, /dis, /info) e o próprio tmpfs. */
+static int copiar_arvore(const char *origem, const char *destino, int nivel)
+{
+    DIR *diretorio = opendir(origem);
+    if (diretorio == NULL)
+        return -1;
+
+    int resultado = 0;
+    struct dirent *entrada;
+
+    while ((entrada = readdir(diretorio)) != NULL) {
+        if (strcmp(entrada->d_name, ".") == 0 || strcmp(entrada->d_name, "..") == 0)
+            continue;
+
+        if (nivel == 0 && (strcmp(entrada->d_name, "dev") == 0 ||
+                           strcmp(entrada->d_name, "dis") == 0 ||
+                           strcmp(entrada->d_name, "info") == 0 ||
+                           strcmp(entrada->d_name, "memoria") == 0))
+            continue;
+
+        char no_origem[512];
+        char no_destino[512];
+        juntar(no_origem, sizeof no_origem, origem, entrada->d_name);
+        juntar(no_destino, sizeof no_destino, destino, entrada->d_name);
+
+        struct stat info;
+        if (lstat(no_origem, &info) != 0)
+            continue;
+
+        int erro = 0;
+        if (S_ISDIR(info.st_mode)) {
+            if (mkdir(no_destino, info.st_mode & 07777) != 0 && errno != EEXIST)
+                erro = -1;
+            else
+                erro = copiar_arvore(no_origem, no_destino, nivel + 1);
+        } else if (S_ISREG(info.st_mode)) {
+            erro = copiar_arquivo(no_origem, no_destino, &info);
+        } else if (S_ISLNK(info.st_mode)) {
+            char alvo[512];
+            ssize_t tamanho = readlink(no_origem, alvo, sizeof alvo - 1);
+            if (tamanho < 0) {
+                erro = -1;
+            } else {
+                alvo[tamanho] = '\0';
+                if (symlink(alvo, no_destino) != 0)
+                    erro = -1;
+            }
+        }
+
+        if (erro != 0) {
+            fprintf(stderr, "[init] aviso: falha ao copiar %s: %s\n",
+                    no_origem, strerror(errno));
+            resultado = -1;
+        }
+    }
+
+    closedir(diretorio);
+    return resultado;
+}
+
+/* Modo ao vivo: copia o sistema inteiro para um tmpfs e troca a raiz para
+ * ele. A imagem original fica em /imagem, somente leitura. Retorna 0 se a
+ * troca deu certo. */
+static int ativar_modo_ao_vivo(void)
+{
+    printf("[init] Modo ao vivo: copiando o sistema para a memória RAM...\n");
+
+    mkdir(PONTO_RAM, 0755);
+    if (mount("tmpfs", PONTO_RAM, "tmpfs", 0, "mode=0755") != 0) {
+        fprintf(stderr, "[init] aviso: não foi possível montar a memória RAM: %s\n",
+                strerror(errno));
+        return -1;
+    }
+
+    if (copiar_arvore("/", PONTO_RAM, 0) != 0) {
+        fprintf(stderr, "[init] aviso: cópia para a RAM incompleta.\n");
+        umount(PONTO_RAM);
+        return -1;
+    }
+
+    mkdir(PONTO_RAM PONTO_IMAGEM, 0755);
+
+    if (chdir(PONTO_RAM) != 0 ||
+        syscall(SYS_pivot_root, ".", "imagem") != 0) {
+        fprintf(stderr, "[init] aviso: não foi possível usar a RAM como raiz: %s\n",
+                strerror(errno));
+        chdir("/");
+        umount(PONTO_RAM);
+        return -1;
+    }
+
+    chdir("/");
+
+    /* Garantia extra: a imagem original nunca é gravada. */
+    struct statvfs vfs;
+    if (statvfs(PONTO_IMAGEM, &vfs) != 0 || !(vfs.f_flag & ST_RDONLY)) {
+        if (mount(NULL, PONTO_IMAGEM, NULL, MS_REMOUNT | MS_RDONLY, NULL) != 0)
+            fprintf(stderr, "[init] aviso: imagem não pôde ser remontada somente leitura: %s\n",
+                    strerror(errno));
+    }
+
+    /* As montagens de /dis e /info ficaram na raiz antiga; monta de novo
+     * dentro da raiz em RAM. */
+    mkdir("/dis", 0755);
+    mkdir("/info", 0755);
+    mkdir("/dev", 0755);
+    montar("devtmpfs", "/dis", "devtmpfs");
+    montar("proc", "/info", "proc");
+
+    printf("[init] Sistema em execução na RAM: as alterações são perdidas ao reiniciar.\n");
+    return 0;
+}
+
 static void preparar_diretorios(void)
 {
     mkdir("/dis", 0755);
@@ -83,6 +271,18 @@ static void preparar_sistemas_de_arquivos(void)
     preparar_diretorios();
     mover_devtmpfs();
     montar("proc", "/info", "proc");
+
+    if (disco_raiz_eh_particao()) {
+        /* Sistema instalado: a raiz é uma partição e as alterações são
+         * gravadas nela. O SYSLINUX inicia a raiz somente leitura. */
+        if (mount(NULL, "/", NULL, MS_REMOUNT, NULL) != 0)
+            fprintf(stderr, "[init] aviso: não foi possível liberar a escrita na raiz: %s\n",
+                    strerror(errno));
+        printf("[init] Modo instalado: as alterações são salvas no disco.\n");
+    } else if (ativar_modo_ao_vivo() != 0) {
+        /* Sem RAM suficiente: continua na imagem, somente leitura. */
+        fprintf(stderr, "[init] aviso: continuando direto da imagem, sem gravar no disco.\n");
+    }
 
     /* O ptmx (/dis/ptmx) procura a instância do devpts em /dis/pts:
      * é lá que os pseudo-terminais das janelas do sergra são criados. */
@@ -157,6 +357,11 @@ int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
+
+    /* As bibliotecas do sistema ficam em /bib; o carregador dinâmico
+     * precisa do caminho no ambiente para dependências em cadeia
+     * (ex.: libssl -> libcrypto -> libz). */
+    setenv("LD_LIBRARY_PATH", "/bib", 1);
 
     /* O init não deve ser interrompido pelos sinais do terminal. */
     signal(SIGINT, SIG_IGN);

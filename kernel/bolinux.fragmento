@@ -71,11 +71,35 @@ CONFIG_DEVTMPFS=y
 CONFIG_DEVTMPFS_MOUNT=y
 # sysfs é exigido pela enumeração de dispositivos USB (não é montado no BoLinux).
 CONFIG_SYSFS=y
-CONFIG_TMPFS=n
+# tmpfs: raiz em memória RAM no modo ao vivo (BoLinux.img).
+CONFIG_SHMEM=y
+CONFIG_TMPFS=y
 
 # Desligamento e reinício
 CONFIG_ACPI=y
 CONFIG_PCI=y
+
+# Rede: pilha TCP/IP completa, com endereço configurado no boot por DHCP
+# (ip=dhcp na linha de comando do kernel) - preparação para acessar
+# repositórios de pacotes pela internet.
+CONFIG_NET=y
+CONFIG_INET=y
+CONFIG_PACKET=y
+CONFIG_UNIX=y
+CONFIG_NETDEVICES=y
+CONFIG_NET_CORE=y
+CONFIG_ETHERNET=y
+CONFIG_IP_PNP=y
+CONFIG_IP_PNP_DHCP=y
+# Placas de rede comuns no QEMU e em máquinas reais
+CONFIG_NET_VENDOR_INTEL=y
+CONFIG_E1000=y
+CONFIG_E1000E=y
+CONFIG_NET_VENDOR_REALTEK=y
+CONFIG_8139TOO=y
+CONFIG_VIRTIO=y
+CONFIG_VIRTIO_PCI=y
+CONFIG_VIRTIO_NET=y
 
 # Chamadas de sistema usadas pela libc e pelos programas do BoLinux
 CONFIG_FUTEX=y

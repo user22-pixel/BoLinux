@@ -31,5 +31,6 @@ int cmd_reiniciar(int argc, char **argv);
 int cmd_sergra(int argc, char **argv);
 int cmd_sair(int argc, char **argv);
 int cmd_boinstall(int argc, char **argv);
+int cmd_bop(int argc, char **argv);
 
 #endif /* BOLINUX_COMANDOS_H */

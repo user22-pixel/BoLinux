@@ -1,0 +1,6 @@
+# BoLinux - configuração de rede.
+#
+# Servidor de nomes (DNS) usado pela librede. Na rede do QEMU em modo
+# usuário o DNS fica em 10.0.2.3; em uma máquina real, use o servidor
+# entregue pelo DHCP da rede.
+servidor-nomes = 10.0.2.3

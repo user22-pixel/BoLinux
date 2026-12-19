@@ -49,10 +49,11 @@ if [[ "$MODO" == "janela" ]]; then
     fi
 
     exec qemu-system-x86_64 \
-        -name "BoLinux v0.1 Build 0.6.2026" \
+        -name "BoLinux v0.1 Build 0.7.2026" \
         -m 256M \
         -drive file="$IMAGEM",format=raw,if=ide,index=0 \
         -drive file="$DISCO_EXTRA",format=raw,if=ide,index=1 \
+        -nic user,model=e1000 \
         -boot c \
         -display gtk
 fi
@@ -61,5 +62,6 @@ exec qemu-system-x86_64 \
     -m 256M \
     -drive file="$IMAGEM",format=raw,if=ide,index=0 \
     -drive file="$DISCO_EXTRA",format=raw,if=ide,index=1 \
+    -nic user,model=e1000 \
     -boot c \
     -nographic

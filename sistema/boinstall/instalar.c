@@ -1,8 +1,10 @@
 /* BoLinux - boinstall: instalação do sistema no disco.
  *
- * Etapas: grava a MBR com uma partição FAT ativa, clona o sistema em
- * execução para a partição, ajusta a configuração do SYSLINUX instalado
- * (root=/dev/sda1) e sincroniza os dados.
+ * Etapas: grava a MBR com uma partição FAT ativa, clona o disco do sistema
+ * ao vivo (BoLinux.img, montado somente leitura em /imagem) para a
+ * partição, ajusta a configuração do SYSLINUX instalado (root=/dev/sda1)
+ * e sincroniza os dados. O que o usuário alterou na RAM não é copiado: o
+ * disco recebe o sistema padrão da imagem.
  */
 #define _GNU_SOURCE
 #include <errno.h>

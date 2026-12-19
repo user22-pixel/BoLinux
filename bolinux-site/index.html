@@ -43,7 +43,7 @@
       <div class="inicio__bola" aria-hidden="true"></div>
       <div class="container inicio__grade">
         <div class="inicio__texto">
-          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.6.2026</p>
+          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.7.2026</p>
           <h1 class="revelar">Bo<span>Linux</span></h1>
           <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero e um shell próprio que fala português.</p>
           <div class="inicio__acoes revelar">
@@ -52,7 +52,7 @@
           </div>
           <dl class="fatos revelar">
             <div><dt>Kernel</dt><dd>7.3.9-BoLinux</dd></div>
-            <div><dt>Imagem</dt><dd>7 MB</dd></div>
+            <div><dt>Imagem</dt><dd>32 MB</dd></div>
             <div><dt>Licença</dt><dd>GPL-2.0</dd></div>
           </dl>
         </div>
@@ -76,7 +76,7 @@
           <article class="recurso revelar">
             <span class="recurso__num">02</span>
             <h3>Sistema raiz do zero</h3>
-            <p>O processo <code>iniciar</code> (PID 1) monta <code>/dis</code> e <code>/info</code> e abre os terminais. Sem initramfs.</p>
+            <p>O processo <code>iniciar</code> (PID 1) monta <code>/dis</code> e <code>/info</code> e abre os terminais. Sem initramfs. No modo ao vivo o sistema roda na RAM e a imagem nunca é gravada.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">03</span>
@@ -96,7 +96,7 @@
           <article class="recurso revelar">
             <span class="recurso__num">06</span>
             <h3>Instalador no disco</h3>
-            <p>O <code>boinstall</code> particiona, copia o sistema e deixa o disco inicializável, por um menu de terminal.</p>
+            <p>O <code>boinstall</code> particiona, grava o sistema padrão da imagem e deixa o disco inicializável, por um menu de terminal.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">07</span>
@@ -107,6 +107,11 @@
             <span class="recurso__num">08</span>
             <h3>Vídeo e serial</h3>
             <p>Console de vídeo em <code>tty1</code> e console serial em <code>ttyS0</code>, pronto para rodar no QEMU.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">09</span>
+            <h3>Rede e pacotes</h3>
+            <p>Pilha TCP/IP com endereço automático (DHCP) e bibliotecas de sistema para rede (<code>librede.bib</code>, com HTTPS) e pacotes <code>.bop</code> (<code>libpacote.bib</code>). O <code>bop</code> baixa o índice assinado e os pacotes direto do repositório na internet.</p>
           </article>
         </div>
       </div>
@@ -132,7 +137,7 @@
         <ol class="fluxo revelar" aria-label="Sequência de inicialização">
           <li><span class="fluxo__passo">Boot</span><strong>SYSLINUX</strong><em>Menu com a versão do sistema</em></li>
           <li><span class="fluxo__passo">Kernel</span><strong>Linux 7.3.9-BoLinux</strong><em>Configuração mínima, sem módulos</em></li>
-          <li><span class="fluxo__passo">PID 1</span><strong>iniciar</strong><em>Monta /dis e /info, abre os terminais</em></li>
+          <li><span class="fluxo__passo">PID 1</span><strong>iniciar</strong><em>Modo ao vivo (RAM) ou instalado, e os terminais</em></li>
           <li><span class="fluxo__passo">Usuário</span><strong>bolsh</strong><em>Shell interativo com bibliotecas .bib</em></li>
         </ol>
       </div>
@@ -150,10 +155,10 @@
           <article class="download download--destaque revelar">
             <p class="download__tipo">Imagem do sistema</p>
             <h3>BoLinux.img</h3>
-            <p>Imagem FAT inicializável com o sistema ao vivo e o instalador <code>boinstall</code>.</p>
+            <p>Imagem FAT inicializável com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
             <ul class="download__dados">
-              <li><span>Versão</span>v0.1 Build 0.6.2026</li>
-              <li><span>Tamanho</span>7 MB</li>
+              <li><span>Versão</span>v0.1 Build 0.7.2026</li>
+              <li><span>Tamanho</span>32 MB</li>
               <li><span>Arquitetura</span>x86_64</li>
             </ul>
             <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux/raw/main/BoLinux.img">Baixar imagem</a>

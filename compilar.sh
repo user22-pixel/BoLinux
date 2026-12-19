@@ -141,11 +141,50 @@ compilar_programas() {
     gcc "${bib[@]}" "${inc[@]}" -I"$gerado" -Wl,-soname,libdisco.bib \
         -o "$DIR_BIB/libdisco.bib" "$RAIZ/sistema/biblioteca/disco.c"
 
+    # Rede e pacotes: suporte do sistema à internet e ao formato .bop.
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,librede.bib \
+        -o "$DIR_BIB/librede.bib" "$RAIZ/sistema/biblioteca/rede.c" -lssl -lcrypto
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libpacote.bib \
+        -o "$DIR_BIB/libpacote.bib" "$RAIZ/sistema/biblioteca/pacote.c" -lcrypto
+
+    # TLS (HTTPS) e assinaturas: bibliotecas do OpenSSL usadas pela librede
+    # e pela libpacote, copiadas do sistema do compilador como a libc.
+    local libssl libcrypto
+    libssl="$(ldconfig -p | awk '/libssl\.so\.3 /{print $NF}' | tail -1)"
+    libcrypto="$(ldconfig -p | awk '/libcrypto\.so\.3 /{print $NF}' | tail -1)"
+    if [[ -z "$libssl" || -z "$libcrypto" ]]; then
+        erro "OpenSSL não encontrado (instale libssl-dev)."
+        exit 1
+    fi
+    cp -L "$libssl" "$ARVORE/bib/libssl.so.3"
+    cp -L "$libcrypto" "$ARVORE/bib/libcrypto.so.3"
+
+    # Dependências do OpenSSL (compressão) também vão para /bib.
+    local dependencia
+    for dependencia in libz.so.1 libzstd.so.1; do
+        local origem
+        origem="$(ldconfig -p | awk -v nome="$dependencia" '$1 == nome {print $NF}' | tail -1)"
+        if [[ -z "$origem" ]]; then
+            erro "Biblioteca $dependencia não encontrada (dependência do OpenSSL)."
+            exit 1
+        fi
+        cp -L "$origem" "$ARVORE/bib/$dependencia"
+    done
+
+    # Certificados de segurança usados na verificação do HTTPS.
+    local certificados="/etc/ssl/certs/ca-certificates.crt"
+    if [[ ! -f "$certificados" ]]; then
+        erro "Certificados de segurança não encontrados em $certificados"
+        exit 1
+    fi
+    cp "$certificados" "$ARVORE/configuracoes/ca-certificados.pem"
+
     gcc "${bib[@]}" "${inc[@]}" -I"$RAIZ/sistema/bolsh" \
         -Wl,-soname,libbolsh.bib \
         -o "$DIR_BIB/libbolsh.bib" \
         "$RAIZ/sistema/bolsh/tabela.c" "$RAIZ/sistema/bolsh/comandos/"*.c \
-        "$DIR_BIB/libdisco.bib"
+        "$DIR_BIB/libdisco.bib" "$DIR_BIB/libpacote.bib"
 
     # Carregador dinâmico e biblioteca C do compilador: o carregador é o
     # primeiro programa do espaço de usuário e procura tudo em /bib.
@@ -157,7 +196,8 @@ compilar_programas() {
 
     cp "$DIR_BIB/libbo.bib" "$DIR_BIB/libterminal.bib" \
        "$DIR_BIB/libgrafica.bib" "$DIR_BIB/libdisco.bib" \
-       "$DIR_BIB/libbolsh.bib" "$ARVORE/bib/"
+       "$DIR_BIB/libbolsh.bib" "$DIR_BIB/librede.bib" \
+       "$DIR_BIB/libpacote.bib" "$ARVORE/bib/"
 
     # Programas: o shell é um processo de espaço de usuário separado do
     # kernel; o init só o inicia com execve (chamada de sistema). Todos
@@ -169,6 +209,7 @@ compilar_programas() {
     gcc "${ligar[@]}" "${inc[@]}" \
         -o "$ARVORE/iniciar" \
         "$RAIZ/sistema/init/init.c" \
+        "$DIR_BIB/libdisco.bib" \
         "$DIR_BIB/libbo.bib"
 
     gcc "${ligar[@]}" "${inc[@]}" -I"$RAIZ/sistema/bolsh" \
@@ -176,6 +217,8 @@ compilar_programas() {
         "$RAIZ/sistema/bolsh/bolsh.c" \
         "$DIR_BIB/libbolsh.bib" \
         "$DIR_BIB/libdisco.bib" \
+        "$DIR_BIB/libpacote.bib" \
+        "$DIR_BIB/librede.bib" \
         "$DIR_BIB/libbo.bib"
 
     # Servidor gráfico: programa separado do shell, com janela e terminal.
@@ -204,7 +247,7 @@ montar_arvore() {
     info "Montando o sistema raiz do BoLinux..."
 
     rm -rf "$ARVORE"
-    mkdir -p "$ARVORE"/{dev,programas,configuracoes}
+    mkdir -p "$ARVORE"/{dev,dis,info,memoria,programas,configuracoes,cache}
 
     cp -a "$RAIZ/raiz/." "$ARVORE/"
 
@@ -256,12 +299,17 @@ gerar_imagem() {
 
     # 2. O tamanho da imagem é o tamanho real do conteúdo mais uma margem para
     #    os arquivos do SYSLINUX (ldlinux.sys/ldlinux.c32) e a estrutura FAT.
+    #    Mínimo de 32 MiB: o instalador clona esta imagem, então o sistema
+    #    instalado herda o espaço (é nele que os pacotes baixados cabem).
     local bytes
     bytes="$(du -sb "$conteudo" | cut -f1)"
     local margem=$((2 * 1024 * 1024))
-    local megabytes=$(( (bytes + margem + 1024 * 1024 - 1) / (1024 * 1024) ))
+    local minimo=$((32 * 1024 * 1024))
+    local total=$((bytes + margem))
+    (( total < minimo )) && total=$minimo
+    local megabytes=$(( (total + 1024 * 1024 - 1) / (1024 * 1024) ))
 
-    dd if=/dev/zero of="$IMAGEM_TMP" bs=1M count="$megabytes" status=none
+    dd if=/dev/zero of="$IMAGEM_TMP" bs=1M count="$megabytes" conv=sparse status=none
 
     # A imagem é um FAT puro, sem tabela de partições. Assim ela pode ser
     # montada diretamente por qualquer gerenciador de arquivos (o udevil do
@@ -270,8 +318,8 @@ gerar_imagem() {
     # inicializada como um disco comum pelo QEMU.
     LIMPAR_LOOP="$(losetup --find --show "$IMAGEM_TMP")"
 
-    # FAT16 com clusters de 1 setor: válido para o tamanho atual (~alguns MiB).
-    mkfs.vfat -F 16 -s 1 -n BOLINUX "$LIMPAR_LOOP" >/dev/null
+    # FAT16 com a geometria escolhida pelo tamanho da imagem.
+    mkfs.vfat -F 16 -n BOLINUX "$LIMPAR_LOOP" >/dev/null
 
     mount "$LIMPAR_LOOP" "$PONTO_MONTAGEM"
     LIMPAR_MONTAGEM=1
@@ -298,7 +346,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.6.2026 - compilação"
+    info "BoLinux v0.1 Build 0.7.2026 - compilação"
     verificar_dependencias
     montar_arvore
     compilar_kernel
