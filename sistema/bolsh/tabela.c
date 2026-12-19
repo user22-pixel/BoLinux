@@ -9,6 +9,7 @@ static const Comando tabela[] = {
     { "desligar",  "Desliga o sistema",                                   cmd_desligar },
     { "reiniciar", "Reinicia o sistema",                                   cmd_reiniciar },
     { "sergra",    "Abre o servidor gráfico (tela preta; saia com Alt Gr)", cmd_sergra },
+    { "boinstall", "Instalador do BoLinux no disco (menu de terminal)",    cmd_boinstall },
 };
 
 static const size_t total = sizeof(tabela) / sizeof(tabela[0]);

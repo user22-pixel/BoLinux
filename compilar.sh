@@ -54,6 +54,11 @@ verificar_dependencias() {
         exit 1
     fi
 
+    if [[ ! -f /usr/lib/syslinux/mbr/mbr.bin && ! -f /usr/lib/SYSLINUX/mbr.bin ]]; then
+        erro "Código MBR do SYSLINUX não encontrado (instale syslinux-common)."
+        exit 1
+    fi
+
     if [[ ! -d "$DIR_KERNEL" ]]; then
         erro "Código-fonte do kernel não encontrado em: $DIR_KERNEL"
         exit 1
@@ -115,7 +120,27 @@ compilar_programas() {
         -o "$ARVORE/programas/sergra" \
         "$RAIZ/sistema/sergra/sergra.c"
 
-    strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra"
+    # Instalador: embute o código MBR do SYSLINUX como vetor C.
+    local mbr="/usr/lib/syslinux/mbr/mbr.bin"
+    [[ -f "$mbr" ]] || mbr="/usr/lib/SYSLINUX/mbr.bin"
+    local gerado="$SAIDA/gerado"
+    mkdir -p "$gerado"
+    {
+        echo "/* Gerado por compilar.sh a partir de $mbr. Não edite. */"
+        echo "static const unsigned char mbr_bin[] = {"
+        od -An -v -tu1 "$mbr" | tr -s ' ' | sed -e 's/^ //' -e 's/ /,/g' -e 's/$/,/'
+        echo "};"
+        echo "static const unsigned int mbr_bin_len = sizeof(mbr_bin);"
+    } > "$gerado/mbr_bin.h"
+
+    gcc -static -O2 -Wall -Wextra \
+        -I"$RAIZ/sistema/biblioteca" \
+        -I"$gerado" \
+        -o "$ARVORE/programas/boinstall" \
+        "$RAIZ/sistema/boinstall/"*.c
+
+    strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra" \
+        "$ARVORE/programas/boinstall"
     ok "Programas compilados."
 }
 
@@ -220,7 +245,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.2.2026 - compilação"
+    info "BoLinux v0.1 Build 0.3.2026 - compilação"
     verificar_dependencias
     montar_arvore
     compilar_kernel

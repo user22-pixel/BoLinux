@@ -3,7 +3,7 @@
     "tasks": [
         {
             "label": "BoLinux: compilar e executar",
-            "detail": "Executa compilar.sh e, se a compilação funcionar, abre o QEMU em janela com BoLinux.img",
+            "detail": "Executa compilar.sh e, se a compilação funcionar, abre o QEMU em janela com BoLinux.img e o disco de instalação",
             "type": "shell",
             "command": "./compilar.sh && ./rodar.sh --janela",
             "options": {
@@ -38,7 +38,7 @@
         },
         {
             "label": "BoLinux: executar no QEMU (terminal)",
-            "detail": "Inicia o QEMU no terminal com a imagem já compilada",
+            "detail": "Inicia o QEMU no terminal com a imagem já compilada e o disco de instalação",
             "type": "shell",
             "command": "./rodar.sh",
             "options": {
@@ -53,7 +53,7 @@
         },
         {
             "label": "BoLinux: executar no QEMU (janela)",
-            "detail": "Inicia o QEMU em modo gráfico (janela) com a imagem já compilada",
+            "detail": "Inicia o QEMU em modo gráfico (janela) com a imagem já compilada e o disco de instalação",
             "type": "shell",
             "command": "./rodar.sh --janela",
             "options": {

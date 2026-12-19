@@ -11,6 +11,15 @@ set -euo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGEM="$RAIZ/BoLinux.img"
+
+# Segundo disco do QEMU, destinado à instalação pelo boinstall.
+# IMPORTANTE: se o arquivo já existe, ele NUNCA é apagado, recriado ou
+# redimensionado - o sistema instalado nele sobrevive entre execuções.
+DISCO_EXTRA="$RAIZ/disco-instalacao.img"
+if [[ ! -f "$DISCO_EXTRA" ]]; then
+    truncate -s 64M "$DISCO_EXTRA"
+fi
+
 MODO="terminal"
 
 case "${1:-}" in
@@ -40,15 +49,17 @@ if [[ "$MODO" == "janela" ]]; then
     fi
 
     exec qemu-system-x86_64 \
-        -name "BoLinux v0.1 Build 0.2.2026" \
+        -name "BoLinux v0.1 Build 0.3.2026" \
         -m 256M \
-        -drive file="$IMAGEM",format=raw,if=ide \
+        -drive file="$IMAGEM",format=raw,if=ide,index=0 \
+        -drive file="$DISCO_EXTRA",format=raw,if=ide,index=1 \
         -boot c \
         -display gtk
 fi
 
 exec qemu-system-x86_64 \
     -m 256M \
-    -drive file="$IMAGEM",format=raw,if=ide \
+    -drive file="$IMAGEM",format=raw,if=ide,index=0 \
+    -drive file="$DISCO_EXTRA",format=raw,if=ide,index=1 \
     -boot c \
     -nographic

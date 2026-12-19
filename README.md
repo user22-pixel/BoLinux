@@ -1,11 +1,11 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.2.2026** - distribuição Linux independente,
+**BoLinux v0.1 Build 0.3.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
 configuração mínima própria, e um sistema raiz construído do zero:
-processo `iniciar` (PID 1) e o shell `bolsh`, com 5 comandos internos
+processo `iniciar` (PID 1) e o shell `bolsh`, com 6 comandos internos
 em português.
 
 ## Início rápido
@@ -50,6 +50,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - `iniciar` (PID 1) que monta `/dis` e `/info` e abre terminais
 - `bolsh`: shell interativo com os comandos `ajuda`, `limpar`,
   `desligar`, `reiniciar` e `sergra`
+- `boinstall`: instalador no disco - particiona, copia o sistema e deixa
+  o disco inicializável (menu de terminal no estilo do archinstall)
 - Console de vídeo (tty1) e serial (ttyS0)
 
 ## Estrutura resumida
@@ -57,8 +59,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 | Caminho | Conteúdo |
 | --- | --- |
 | `compilar.sh` | Compila tudo e gera `BoLinux.img`. |
-| `rodar.sh` | Executa a imagem no QEMU (terminal serial ou `--janela`). |
-| `sistema/` | Código do init, do shell `bolsh` e do servidor gráfico `sergra`. |
+| `rodar.sh` | Executa no QEMU (terminal serial ou `--janela`) com `BoLinux.img` e o disco de instalação. |
+| `sistema/` | Código do init, do shell `bolsh`, do servidor gráfico `sergra` e do instalador `boinstall`. |
 | `raiz/` | Conteúdo do sistema raiz (configurações e usuários). |
 | `kernel/bolinux.fragmento` | Configuração mínima do kernel. |
 | `bootloader/syslinux/syslinux.cfg` | Configuração do SYSLINUX. |
@@ -80,5 +82,7 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 ## Limitações da v0.1
 
 Sem rede, interface gráfica ou multiusuário; o shell não tem pipes nem
-redirecionamento. É uma primeira versão real e funcional, com espaço
-para crescer.
+redirecionamento. O instalador `boinstall` só funciona no sistema ao vivo
+(`BoLinux.img`), só oferece BIOS/MBR, uma partição FAT16 e assume que o
+disco instalado será `/dev/sda` no boot.
+É uma primeira versão real e funcional, com espaço para crescer.

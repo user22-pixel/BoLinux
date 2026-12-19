@@ -8,7 +8,7 @@
 
 #define BOLINUX_NOME       "BoLinux"
 #define BOLINUX_VERSAO     "v0.1"
-#define BOLINUX_BUILD      "Build 0.2.2026"
+#define BOLINUX_BUILD      "Build 0.3.2026"
 #define BOLINUX_IDENTIDADE BOLINUX_NOME " " BOLINUX_VERSAO " " BOLINUX_BUILD
 
 #endif /* BOLINUX_VERSAO_H */
