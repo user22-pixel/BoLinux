@@ -2,60 +2,29 @@
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <string.h>
-#include <sys/select.h>
-#include <termios.h>
 #include <unistd.h>
 
 #include "menu.h"
+#include "terminal.h"
 
 #define LARGURA_ESQUERDA 34
 #define LARGURA_DIREITA  43
 #define MAXIMO_LINHAS    64
 #define TAMANHO_LINHA    128
 
-enum {
-    TECLA_DESCONHECIDA = 0,
-    TECLA_CIMA,
-    TECLA_BAIXO,
-    TECLA_ENTER,
-    TECLA_SAIR,
-    TECLA_ESC
-};
-
-static struct termios terminal_original;
-static int terminal_bruto = 0;
-
 void tela_iniciar(void)
 {
-    if (terminal_bruto)
-        return;
-
-    if (tcgetattr(STDIN_FILENO, &terminal_original) != 0)
-        return;
-
-    struct termios bruto = terminal_original;
-    bruto.c_lflag &= ~(tcflag_t)(ICANON | ECHO | ISIG);
-    bruto.c_iflag &= ~(tcflag_t)(IXON | ICRNL);
-    bruto.c_cc[VMIN] = 1;
-    bruto.c_cc[VTIME] = 0;
-
-    if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &bruto) == 0)
-        terminal_bruto = 1;
+    terminal_modo_bruto(STDIN_FILENO);
 }
 
 void tela_encerrar(void)
 {
-    if (!terminal_bruto)
-        return;
-
-    tcsetattr(STDIN_FILENO, TCSAFLUSH, &terminal_original);
-    terminal_bruto = 0;
+    terminal_modo_normal(STDIN_FILENO);
 }
 
 void tela_limpar(void)
 {
-    printf("\033[H\033[2J");
-    fflush(stdout);
+    terminal_limpar();
 }
 
 /* Largura em colunas de um texto UTF-8 (bytes de continuação não contam). */
@@ -78,55 +47,6 @@ static void imprimir_ajustado(const char *texto, int largura)
     int usada = largura_texto(texto);
     for (int i = usada; i < largura; i++)
         putchar(' ');
-}
-
-/* Lê um byte com um pequeno tempo limite (para completar sequências ESC). */
-static int ler_com_limite(unsigned char *c)
-{
-    fd_set conjunto;
-    FD_ZERO(&conjunto);
-    FD_SET(STDIN_FILENO, &conjunto);
-
-    struct timeval limite = { 0, 50000 }; /* 50 ms */
-
-    if (select(STDIN_FILENO + 1, &conjunto, NULL, NULL, &limite) <= 0)
-        return 0;
-
-    return read(STDIN_FILENO, c, 1) == 1;
-}
-
-static int ler_tecla(void)
-{
-    unsigned char c;
-
-    if (read(STDIN_FILENO, &c, 1) != 1)
-        return TECLA_SAIR;
-
-    switch (c) {
-    case '\r':
-    case '\n':
-        return TECLA_ENTER;
-    case 's':
-    case 'S':
-    case 3: /* Ctrl+C */
-        return TECLA_SAIR;
-    case 27: { /* ESC: pode ser uma seta (ESC [ A/B) */
-        unsigned char resto[2];
-        if (!ler_com_limite(&resto[0]))
-            return TECLA_ESC;
-        if (resto[0] != '[')
-            return TECLA_ESC;
-        if (!ler_com_limite(&resto[1]))
-            return TECLA_ESC;
-        if (resto[1] == 'A')
-            return TECLA_CIMA;
-        if (resto[1] == 'B')
-            return TECLA_BAIXO;
-        return TECLA_DESCONHECIDA;
-    }
-    default:
-        return TECLA_DESCONHECIDA;
-    }
 }
 
 void tela_cabecalho(const char *trilha, const char *titulo)
@@ -169,7 +89,7 @@ int menu_escolher(const char *trilha, const char *titulo,
         tela_cabecalho(trilha, titulo);
         desenhar_itens(itens, total, selecionado);
 
-        switch (ler_tecla()) {
+        switch (terminal_ler_tecla(STDIN_FILENO)) {
         case TECLA_CIMA:
             selecionado = (selecionado + total - 1) % total;
             break;
@@ -288,7 +208,7 @@ int menu_painel(const char *trilha, const char *titulo,
         printf("\n  Setas navegar   Enter selecionar   s sair\n");
         fflush(stdout);
 
-        switch (ler_tecla()) {
+        switch (terminal_ler_tecla(STDIN_FILENO)) {
         case TECLA_CIMA:
             selecionado = (selecionado + total - 1) % total;
             break;
@@ -315,7 +235,7 @@ void tela_aviso(const char *trilha, const char *titulo, const char *texto)
     fflush(stdout);
 
     for (;;) {
-        int tecla = ler_tecla();
+        int tecla = terminal_ler_tecla(STDIN_FILENO);
         if (tecla == TECLA_ENTER || tecla == TECLA_SAIR || tecla == TECLA_ESC)
             break;
     }
@@ -335,7 +255,7 @@ int tela_confirmar(const char *trilha, const char *titulo, const char *texto)
         printf("%s\n\n", texto);
         desenhar_itens(itens, 2, selecionado);
 
-        switch (ler_tecla()) {
+        switch (terminal_ler_tecla(STDIN_FILENO)) {
         case TECLA_CIMA:
         case TECLA_BAIXO:
             selecionado = 1 - selecionado;

@@ -8,7 +8,14 @@
 
 #define BOLINUX_NOME       "BoLinux"
 #define BOLINUX_VERSAO     "v0.1"
-#define BOLINUX_BUILD      "Build 0.3.2026"
+#define BOLINUX_BUILD      "Build 0.4.2026"
 #define BOLINUX_IDENTIDADE BOLINUX_NOME " " BOLINUX_VERSAO " " BOLINUX_BUILD
+
+/* Biblioteca do sistema (libbo.bib), instalada em /bib na imagem.
+ * Implementação em versao.c. */
+const char *bolinux_identidade(void);
+const char *bolinux_nome(void);
+const char *bolinux_versao(void);
+const char *bolinux_build(void);
 
 #endif /* BOLINUX_VERSAO_H */

@@ -1,8 +1,13 @@
-/* BoLinux - boinstall: acesso aos discos e tabela de partições.
+/* BoLinux - disco: acesso aos discos e tabela de partições (libdisco.bib).
  *
  * Tudo é feito diretamente sobre os dispositivos de bloco em /dis
  * (devtmpfs): tamanho via ioctl, MBR lida/escrita no primeiro setor e
  * partições relidas pelo kernel com BLKRRPART.
+ *
+ * Biblioteca do sistema, instalada em /bib/libdisco.bib dentro do
+ * BoLinux.img.
+ *
+ * Documentação: wiki/estrutura.md e wiki/arquitetura.md
  */
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -352,4 +357,18 @@ int disco_reler(const char *caminho)
     int resultado = ioctl(descritor, BLKRRPART);
     close(descritor);
     return resultado;
+}
+
+int disco_raiz_eh_particao(void)
+{
+    char raiz[64];
+
+    if (!disco_raiz(raiz, sizeof raiz))
+        return 0;
+
+    const char *nome = disco_nome_base(raiz);
+    size_t comprimento = strlen(nome);
+
+    return comprimento > 0 &&
+           nome[comprimento - 1] >= '0' && nome[comprimento - 1] <= '9';
 }

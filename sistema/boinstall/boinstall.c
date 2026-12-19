@@ -406,22 +406,6 @@ static int modo_automatico(const char *alvo)
     return instalar_executar(&configuracao, 0) == 0 ? 0 : 1;
 }
 
-/* Verdadeiro quando o sistema em execução está instalado em uma partição,
- * ou seja, não está rodando do BoLinux.img ao vivo. */
-static int sistema_instalado(void)
-{
-    char raiz[64];
-
-    if (!disco_raiz(raiz, sizeof raiz))
-        return 0;
-
-    const char *nome = disco_nome_base(raiz);
-    size_t comprimento = strlen(nome);
-
-    return comprimento > 0 &&
-           nome[comprimento - 1] >= '0' && nome[comprimento - 1] <= '9';
-}
-
 static void exibir_uso(void)
 {
     printf("Uso: boinstall [--automatico <disco>]\n\n");
@@ -447,7 +431,7 @@ int main(int argc, char **argv)
         }
     }
 
-    if (sistema_instalado()) {
+    if (disco_raiz_eh_particao()) {
         printf("boinstall: este instalador só funciona no sistema ao vivo (BoLinux.img).\n");
         printf("O BoLinux já está instalado neste disco.\n");
         return 1;

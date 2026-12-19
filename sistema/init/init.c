@@ -6,6 +6,10 @@
  *   - exibir a identificação da distribuição;
  *   - abrir um terminal interativo (bolsh) nos consoles disponíveis;
  *   - recolher processos encerrados e reabrir o terminal (como um getty).
+ *
+ * O bolsh é um programa de espaço de usuário totalmente separado do
+ * kernel: o init apenas o inicia com execve (chamada de sistema). O
+ * kernel não contém nem conhece o shell.
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -107,6 +111,8 @@ static pid_t iniciar_terminal(struct Terminal *terminal)
          * deve responder dentro do bolsh. */
         tcflush(STDIN_FILENO, TCIFLUSH);
 
+        /* O shell roda em espaço de usuário: o kernel só o vê como um
+         * processo ELF comum, iniciado pela chamada de sistema execve. */
         execl(SHELL_PADRAO, "bolsh", (char *)NULL);
         fprintf(stderr, "[init] erro: não foi possível iniciar %s: %s\n",
                 SHELL_PADRAO, strerror(errno));
@@ -135,7 +141,7 @@ static void exibir_identificacao(void)
 {
     printf("\n");
     printf("==================================================\n");
-    printf("   %s\n", BOLINUX_IDENTIDADE);
+    printf("   %s\n", bolinux_identidade());
     printf("   Distribuição Linux independente\n");
     printf("==================================================\n");
     printf("[init] Sistema inicializado. Bem-vindo!\n\n");

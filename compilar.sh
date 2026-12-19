@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # BoLinux - script de compilação completo.
 #
-# Compila o kernel Linux já presente no projeto, compila o init e o shell,
-# monta o sistema raiz em forma natural de diretórios e arquivos, copia tudo
-# para a imagem FAT e cria a imagem inicializável BoLinux.img pronta para
-# o QEMU. Sem initramfs: o kernel monta a própria imagem como raiz.
+# Compila o kernel Linux já presente no projeto, compila as bibliotecas do
+# sistema (lib*.bib), o init, o shell e os demais programas, monta o sistema
+# raiz em forma natural de diretórios e arquivos, copia tudo para a imagem
+# FAT e cria a imagem inicializável BoLinux.img pronta para o QEMU. Sem
+# initramfs: o kernel monta a própria imagem como raiz.
 #
 # Uso: sudo ./compilar.sh
 # Documentação: wiki/compilacao.md
@@ -15,6 +16,7 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIR_KERNEL="$RAIZ/linux-7.3.9"
 SAIDA="$RAIZ/build"
 SAIDA_KERNEL="$SAIDA/kernel"
+DIR_BIB="$SAIDA/bibliotecas"
 ARVORE="$SAIDA/arvore"
 VMLINUZ="$SAIDA_KERNEL/arch/x86/boot/bzImage"
 IMAGEM="$RAIZ/BoLinux.img"
@@ -95,30 +97,15 @@ compilar_kernel() {
 }
 
 # ---------------------------------------------------------------------------
-# Programas do sistema (init e shell)
+# Bibliotecas do sistema e programas
 # ---------------------------------------------------------------------------
 compilar_programas() {
-    info "Compilando o init e o shell bolsh..."
+    info "Compilando as bibliotecas do sistema e os programas..."
 
-    mkdir -p "$ARVORE/programas"
+    rm -rf "$DIR_BIB"
+    mkdir -p "$ARVORE/programas" "$ARVORE/bib" "$DIR_BIB"
 
-    gcc -static -O2 -Wall -Wextra \
-        -I"$RAIZ/sistema/biblioteca" \
-        -o "$ARVORE/iniciar" \
-        "$RAIZ/sistema/init/init.c"
-
-    gcc -static -O2 -Wall -Wextra \
-        -I"$RAIZ/sistema/biblioteca" \
-        -I"$RAIZ/sistema/bolsh" \
-        -o "$ARVORE/programas/bolsh" \
-        "$RAIZ/sistema/bolsh/bolsh.c" \
-        "$RAIZ/sistema/bolsh/tabela.c" \
-        "$RAIZ/sistema/bolsh/comandos/"*.c
-
-    # Servidor gráfico: programa separado do shell.
-    gcc -static -O2 -Wall -Wextra \
-        -o "$ARVORE/programas/sergra" \
-        "$RAIZ/sistema/sergra/sergra.c"
+    local inc=(-I"$RAIZ/sistema/biblioteca")
 
     # Instalador: embute o código MBR do SYSLINUX como vetor C.
     local mbr="/usr/lib/syslinux/mbr/mbr.bin"
@@ -133,15 +120,81 @@ compilar_programas() {
         echo "static const unsigned int mbr_bin_len = sizeof(mbr_bin);"
     } > "$gerado/mbr_bin.h"
 
-    gcc -static -O2 -Wall -Wextra \
-        -I"$RAIZ/sistema/biblioteca" \
-        -I"$gerado" \
+    # Bibliotecas do sistema, todas com a extensão própria .bib e
+    # carregadas em tempo de execução pelo carregador em /bib:
+    #   libbo.bib        identidade da distribuição
+    #   libterminal.bib  modo bruto e leitura de teclas
+    #   libgrafica.bib   modo gráfico VGA/Bochs VBE
+    #   libdisco.bib     discos, MBR e partições
+    #   libbolsh.bib     tabela e comandos internos do shell
+    local bib=(-shared -fPIC -O2 -Wall -Wextra -Wl,-rpath,/bib)
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libbo.bib \
+        -o "$DIR_BIB/libbo.bib" "$RAIZ/sistema/biblioteca/versao.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libterminal.bib \
+        -o "$DIR_BIB/libterminal.bib" "$RAIZ/sistema/biblioteca/terminal.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libgrafica.bib \
+        -o "$DIR_BIB/libgrafica.bib" "$RAIZ/sistema/biblioteca/grafica.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -I"$gerado" -Wl,-soname,libdisco.bib \
+        -o "$DIR_BIB/libdisco.bib" "$RAIZ/sistema/biblioteca/disco.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -I"$RAIZ/sistema/bolsh" \
+        -Wl,-soname,libbolsh.bib \
+        -o "$DIR_BIB/libbolsh.bib" \
+        "$RAIZ/sistema/bolsh/tabela.c" "$RAIZ/sistema/bolsh/comandos/"*.c \
+        "$DIR_BIB/libdisco.bib"
+
+    # Carregador dinâmico e biblioteca C do compilador: o carregador é o
+    # primeiro programa do espaço de usuário e procura tudo em /bib.
+    local carregador libc
+    carregador="$(gcc -print-file-name=ld-linux-x86-64.so.2)"
+    libc="$(gcc -print-file-name=libc.so.6)"
+    cp "$carregador" "$ARVORE/bib/carregador.bib"
+    cp "$libc" "$ARVORE/bib/libc.so.6"
+
+    cp "$DIR_BIB/libbo.bib" "$DIR_BIB/libterminal.bib" \
+       "$DIR_BIB/libgrafica.bib" "$DIR_BIB/libdisco.bib" \
+       "$DIR_BIB/libbolsh.bib" "$ARVORE/bib/"
+
+    # Programas: o shell é um processo de espaço de usuário separado do
+    # kernel; o init só o inicia com execve (chamada de sistema). Todos
+    # usam o carregador e as bibliotecas de /bib em tempo de execução.
+    local ligar=(-O2 -Wall -Wextra
+                 -Wl,--dynamic-linker=/bib/carregador.bib
+                 -Wl,-rpath,/bib)
+
+    gcc "${ligar[@]}" "${inc[@]}" \
+        -o "$ARVORE/iniciar" \
+        "$RAIZ/sistema/init/init.c" \
+        "$DIR_BIB/libbo.bib"
+
+    gcc "${ligar[@]}" "${inc[@]}" -I"$RAIZ/sistema/bolsh" \
+        -o "$ARVORE/programas/bolsh" \
+        "$RAIZ/sistema/bolsh/bolsh.c" \
+        "$DIR_BIB/libbolsh.bib" \
+        "$DIR_BIB/libdisco.bib" \
+        "$DIR_BIB/libbo.bib"
+
+    # Servidor gráfico: programa separado do shell.
+    gcc "${ligar[@]}" "${inc[@]}" \
+        -o "$ARVORE/programas/sergra" \
+        "$RAIZ/sistema/sergra/sergra.c" \
+        "$DIR_BIB/libgrafica.bib" \
+        "$DIR_BIB/libterminal.bib"
+
+    gcc "${ligar[@]}" "${inc[@]}" -I"$gerado" \
         -o "$ARVORE/programas/boinstall" \
-        "$RAIZ/sistema/boinstall/"*.c
+        "$RAIZ/sistema/boinstall/"*.c \
+        "$DIR_BIB/libdisco.bib" \
+        "$DIR_BIB/libterminal.bib" \
+        "$DIR_BIB/libbo.bib"
 
     strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra" \
         "$ARVORE/programas/boinstall"
-    ok "Programas compilados."
+    ok "Bibliotecas e programas compilados."
 }
 
 # ---------------------------------------------------------------------------
@@ -245,7 +298,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.3.2026 - compilação"
+    info "BoLinux v0.1 Build 0.4.2026 - compilação"
     verificar_dependencias
     montar_arvore
     compilar_kernel

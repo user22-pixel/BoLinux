@@ -1,5 +1,10 @@
 /* BoLinux - bolsh: shell interativo mínimo da distribuição.
  *
+ * Programa de ESPAÇO DO USUÁRIO: não faz parte do kernel nem é embutido
+ * nele. O init (PID 1) o inicia com a chamada de sistema execve; toda a
+ * comunicação do bolsh com o kernel acontece por chamadas de sistema
+ * (read, write, fork, execve, waitpid...).
+ *
  * Lê uma linha, separa os argumentos por espaços e executa o comando
  * interno correspondente. Não há pipes nem redirecionamento nesta versão.
  */
@@ -17,7 +22,7 @@
 
 void exibir_identificacao(void)
 {
-    printf("%s\n", BOLINUX_IDENTIDADE);
+    printf("%s\n", bolinux_identidade());
     printf("Digite \"ajuda\" para ver os comandos disponíveis.\n\n");
 }
 

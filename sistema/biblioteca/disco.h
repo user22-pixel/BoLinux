@@ -1,6 +1,11 @@
-/* BoLinux - boinstall: acesso aos discos e tabela de partições. */
-#ifndef BOLINUX_BOINSTALL_DISCO_H
-#define BOLINUX_BOINSTALL_DISCO_H
+/* BoLinux - disco: acesso aos discos e tabela de partições (libdisco.bib).
+ *
+ * Biblioteca do sistema, instalada em /bib/libdisco.bib dentro do
+ * BoLinux.img. Usada pelo instalador boinstall e pelo comando boinstall
+ * do shell.
+ */
+#ifndef BOLINUX_DISCO_H
+#define BOLINUX_DISCO_H
 
 #include <stddef.h>
 
@@ -49,4 +54,8 @@ int disco_reler(const char *caminho);
 /* Nome do dispositivo sem o diretório: "/dis/sdb" -> "sdb". */
 const char *disco_nome_base(const char *caminho);
 
-#endif /* BOLINUX_BOINSTALL_DISCO_H */
+/* Verdadeiro quando a raiz do sistema está em uma partição (sistema
+ * instalado no disco), e não no disco inteiro do BoLinux.img ao vivo. */
+int disco_raiz_eh_particao(void);
+
+#endif /* BOLINUX_DISCO_H */

@@ -1,12 +1,16 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.3.2026** - distribuição Linux independente,
+**BoLinux v0.1 Build 0.4.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
 configuração mínima própria, e um sistema raiz construído do zero:
 processo `iniciar` (PID 1) e o shell `bolsh`, com 6 comandos internos
-em português.
+em português. O `bolsh` roda em espaço de usuário, totalmente separado do
+kernel: o init o inicia por `execve` e toda comunicação acontece por
+chamadas de sistema. As bibliotecas do sistema ficam em `/bib` na imagem,
+com a extensão própria `.bib` (`libbo.bib`), carregadas em tempo de
+execução pelo carregador `carregador.bib`.
 
 ## Início rápido
 
@@ -48,8 +52,12 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - Sistema raiz diretamente na imagem, em diretórios e arquivos comuns
   (sem initramfs)
 - `iniciar` (PID 1) que monta `/dis` e `/info` e abre terminais
-- `bolsh`: shell interativo com os comandos `ajuda`, `limpar`,
-  `desligar`, `reiniciar` e `sergra`
+- `bolsh`: shell interativo em espaço de usuário, separado do kernel
+  (iniciado pelo init via chamada de sistema `execve`), com os comandos
+  `ajuda`, `limpar`, `desligar`, `reiniciar` e `sergra`
+- Bibliotecas do sistema em `/bib` (`libbo.bib`, `libterminal.bib`,
+  `libgrafica.bib`, `libdisco.bib` e `libbolsh.bib`), com extensão própria
+  `.bib`, carregadas em tempo de execução pelo carregador `carregador.bib`
 - `boinstall`: instalador no disco - particiona, copia o sistema e deixa
   o disco inicializável (menu de terminal no estilo do archinstall)
 - Console de vídeo (tty1) e serial (ttyS0)
@@ -60,7 +68,7 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 | --- | --- |
 | `compilar.sh` | Compila tudo e gera `BoLinux.img`. |
 | `rodar.sh` | Executa no QEMU (terminal serial ou `--janela`) com `BoLinux.img` e o disco de instalação. |
-| `sistema/` | Código do init, do shell `bolsh`, do servidor gráfico `sergra` e do instalador `boinstall`. |
+| `sistema/` | Código do init, do shell `bolsh`, do servidor gráfico `sergra`, do instalador `boinstall` e da biblioteca do sistema. |
 | `raiz/` | Conteúdo do sistema raiz (configurações e usuários). |
 | `kernel/bolinux.fragmento` | Configuração mínima do kernel. |
 | `bootloader/syslinux/syslinux.cfg` | Configuração do SYSLINUX. |
