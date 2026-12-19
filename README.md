@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.5.2026** - distribuição Linux independente,
+**BoLinux v0.1 Build 0.6.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -54,9 +54,12 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - `iniciar` (PID 1) que monta `/dis` e `/info` e abre terminais
 - `bolsh`: shell interativo em espaço de usuário, separado do kernel
   (iniciado pelo init via chamada de sistema `execve`), com os comandos
-  `ajuda`, `limpar`, `desligar`, `reiniciar` e `sergra`
-- `sergra`: servidor gráfico com mouse PS/2 - uma bolinha branca segue o
-  ponteiro na tela gráfica (saia com Alt Gr)
+  `ajuda`, `limpar`, `desligar`, `reiniciar`, `sergra -bolsh` e `sair`
+  (este último só existe dentro da janela gráfica)
+- `sergra -bolsh`: janela gráfica com o `bolsh` dentro - a janela pode ser
+  movida (arrastando a barra de título) e redimensionada (arrastando o canto
+  inferior direito) e o terminal acompanha o tamanho; o botão X (ou o
+  comando `sair`, ou Alt Gr) fecha a janela e volta ao texto
 - Bibliotecas do sistema em `/bib` (`libbo.bib`, `libterminal.bib`,
   `libgrafica.bib`, `libdisco.bib` e `libbolsh.bib`), com extensão própria
   `.bib`, carregadas em tempo de execução pelo carregador `carregador.bib`
@@ -91,8 +94,9 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 ## Limitações da v0.1
 
-Sem rede, interface gráfica ou multiusuário; o shell não tem pipes nem
-redirecionamento. O instalador `boinstall` só funciona no sistema ao vivo
+Sem rede nem multiusuário; a interface gráfica se resume à janela do
+`sergra` e o shell não tem pipes nem redirecionamento. O instalador
+`boinstall` só funciona no sistema ao vivo
 (`BoLinux.img`), só oferece BIOS/MBR, uma partição FAT16 e assume que o
 disco instalado será `/dev/sda` no boot.
 É uma primeira versão real e funcional, com espaço para crescer.

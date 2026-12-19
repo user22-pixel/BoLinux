@@ -271,6 +271,30 @@ static void grafica_pixel(int x, int y, unsigned int cor)
     *p = cor;
 }
 
+void grafica_ponto(int x, int y, unsigned int cor)
+{
+    grafica_pixel(x, y, cor);
+}
+
+unsigned int grafica_obter_ponto(int x, int y)
+{
+    if (mapa.memoria == NULL || x < 0 || y < 0 ||
+        x >= (int)tela.largura || y >= ALTURA)
+        return 0;
+
+    const unsigned int *p =
+        (const unsigned int *)(mapa.memoria + mapa.desvio +
+                               (size_t)y * tela.linha) + x;
+    return *p;
+}
+
+void grafica_retangulo(int x, int y, int largura, int altura, unsigned int cor)
+{
+    for (int linha = 0; linha < altura; linha++)
+        for (int coluna = 0; coluna < largura; coluna++)
+            grafica_pixel(x + coluna, y + linha, cor);
+}
+
 void grafica_bolinha(int x, int y, int raio, unsigned int cor)
 {
     for (int dy = -raio; dy <= raio; dy++)

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BoLinux — distribuição Linux independente, mínima e modular</title>
+  <meta name="description" content="BoLinux é uma distribuição Linux independente, mínima e modular, com sistema raiz construído do zero, shell próprio em português e instalador de terminal.">
+  <meta name="theme-color" content="#0d0f0e">
+  <meta property="og:title" content="BoLinux — Linux mínimo, feito do zero">
+  <meta property="og:description" content="Distribuição Linux independente, mínima e modular, com shell próprio em português.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="#inicio" aria-label="BoLinux, início">
+        <img src="assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="#recursos">Recursos</a>
+        <a href="#projeto">Projeto</a>
+        <a href="#download">Download</a>
+        <a href="#documentacao">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- Início -->
+    <section class="inicio" id="inicio">
+      <div class="inicio__bola" aria-hidden="true"></div>
+      <div class="container inicio__grade">
+        <div class="inicio__texto">
+          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.6.2026</p>
+          <h1 class="revelar">Bo<span>Linux</span></h1>
+          <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero e um shell próprio que fala português.</p>
+          <div class="inicio__acoes revelar">
+            <a class="botao botao--principal" href="#download">Baixar o BoLinux</a>
+            <a class="botao" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Ver no GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+          <dl class="fatos revelar">
+            <div><dt>Kernel</dt><dd>7.3.9-BoLinux</dd></div>
+            <div><dt>Imagem</dt><dd>7 MB</dd></div>
+            <div><dt>Licença</dt><dd>GPL-2.0</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recursos -->
+    <section class="secao" id="recursos">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Recursos</p>
+          <h2>Pequeno por dentro, claro por fora.</h2>
+          <p>Cada parte do BoLinux foi escrita para ser lida e entendida. Nada entra no sistema sem motivo.</p>
+        </header>
+        <div class="recursos">
+          <article class="recurso revelar">
+            <span class="recurso__num">01</span>
+            <h3>Kernel mínimo</h3>
+            <p>Linux <code>7.3.9-BoLinux</code> compilado com uma configuração própria e enxuta, sem módulos.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">02</span>
+            <h3>Sistema raiz do zero</h3>
+            <p>O processo <code>iniciar</code> (PID 1) monta <code>/dis</code> e <code>/info</code> e abre os terminais. Sem initramfs.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">03</span>
+            <h3>Shell em português</h3>
+            <p>O <code>bolsh</code> roda em espaço de usuário, separado do kernel, com comandos internos como <code>ajuda</code> e <code>desligar</code>.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">04</span>
+            <h3>Bibliotecas <code>.bib</code></h3>
+            <p>As bibliotecas do sistema ficam em <code>/bib</code> com extensão própria e são carregadas em tempo de execução pelo <code>carregador.bib</code>.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">05</span>
+            <h3>Servidor gráfico com janelas</h3>
+            <p>O <code>sergra -bolsh</code> abre uma janela com o shell dentro. A janela se move, redimensiona e fecha no X, voltando ao texto.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">06</span>
+            <h3>Instalador no disco</h3>
+            <p>O <code>boinstall</code> particiona, copia o sistema e deixa o disco inicializável, por um menu de terminal.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">07</span>
+            <h3>Boot com SYSLINUX</h3>
+            <p>Menu de inicialização que identifica a versão e imagem FAT que abre direto no gerenciador de arquivos.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">08</span>
+            <h3>Vídeo e serial</h3>
+            <p>Console de vídeo em <code>tty1</code> e console serial em <code>ttyS0</code>, pronto para rodar no QEMU.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Projeto -->
+    <section class="secao secao--faixa" id="projeto">
+      <div class="container projeto">
+        <div class="projeto__texto revelar">
+          <p class="rotulo">O projeto</p>
+          <h2>Uma primeira versão real e funcional, com espaço para crescer.</h2>
+          <p>O BoLinux não deriva de outra distribuição. Ele usa o kernel Linux sem modificações no código-fonte e constrói todo o resto: o init, o shell, as bibliotecas, o servidor gráfico e o instalador.</p>
+          <p>O shell é iniciado pelo init por <code>execve</code> e toda a comunicação com o kernel acontece por chamadas de sistema. É um sistema para estudar, executar e modificar.</p>
+          <div class="limites">
+            <h3>Limitações da v0.1</h3>
+            <ul>
+              <li>Sem rede, interface gráfica completa ou multiusuário.</li>
+              <li>O shell não tem pipes nem redirecionamento.</li>
+              <li>O <code>boinstall</code> funciona só no sistema ao vivo, em BIOS/MBR, com uma partição FAT16.</li>
+            </ul>
+          </div>
+        </div>
+        <ol class="fluxo revelar" aria-label="Sequência de inicialização">
+          <li><span class="fluxo__passo">Boot</span><strong>SYSLINUX</strong><em>Menu com a versão do sistema</em></li>
+          <li><span class="fluxo__passo">Kernel</span><strong>Linux 7.3.9-BoLinux</strong><em>Configuração mínima, sem módulos</em></li>
+          <li><span class="fluxo__passo">PID 1</span><strong>iniciar</strong><em>Monta /dis e /info, abre os terminais</em></li>
+          <li><span class="fluxo__passo">Usuário</span><strong>bolsh</strong><em>Shell interativo com bibliotecas .bib</em></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="secao" id="download">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Download</p>
+          <h2>Leve o BoLinux com você.</h2>
+          <p>Baixe a imagem pronta ou compile tudo a partir do código-fonte.</p>
+        </header>
+        <div class="downloads">
+          <article class="download download--destaque revelar">
+            <p class="download__tipo">Imagem do sistema</p>
+            <h3>BoLinux.img</h3>
+            <p>Imagem FAT inicializável com o sistema ao vivo e o instalador <code>boinstall</code>.</p>
+            <ul class="download__dados">
+              <li><span>Versão</span>v0.1 Build 0.6.2026</li>
+              <li><span>Tamanho</span>7 MB</li>
+              <li><span>Arquitetura</span>x86_64</li>
+            </ul>
+            <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux/raw/main/BoLinux.img">Baixar imagem</a>
+          </article>
+          <article class="download revelar">
+            <p class="download__tipo">Código-fonte</p>
+            <h3>Clonar o repositório</h3>
+            <p>Inclui o código do sistema, os scripts <code>compilar.sh</code> e <code>rodar.sh</code> e o código-fonte do kernel.</p>
+            <div class="codigo">
+              <pre><code>git clone https://github.com/user22-pixel/BoLinux.git</code></pre>
+              <button type="button" class="copiar" data-copiar="git clone https://github.com/user22-pixel/BoLinux.git">Copiar</button>
+            </div>
+            <a class="botao" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Abrir no GitHub <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Documentação -->
+    <section class="secao secao--faixa" id="documentacao">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Documentação</p>
+          <h2>Do clone ao primeiro boot.</h2>
+          <p>O essencial para compilar, executar e usar o sistema.</p>
+        </header>
+        <div class="docs revelar">
+          <div class="abas" role="tablist" aria-label="Tópicos da documentação">
+            <button role="tab" id="aba-inicio" aria-controls="painel-inicio" aria-selected="true">Início rápido</button>
+            <button role="tab" id="aba-requisitos" aria-controls="painel-requisitos" aria-selected="false" tabindex="-1">Requisitos</button>
+            <button role="tab" id="aba-comandos" aria-controls="painel-comandos" aria-selected="false" tabindex="-1">Comandos</button>
+            <button role="tab" id="aba-estrutura" aria-controls="painel-estrutura" aria-selected="false" tabindex="-1">Estrutura</button>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-inicio" aria-labelledby="aba-inicio">
+            <h3>1. Compilar e gerar a imagem</h3>
+            <p>Precisa de root para montar a imagem.</p>
+            <div class="codigo">
+              <pre><code>sudo ./compilar.sh</code></pre>
+              <button type="button" class="copiar" data-copiar="sudo ./compilar.sh">Copiar</button>
+            </div>
+            <h3>2. Inicializar no QEMU</h3>
+            <div class="codigo">
+              <pre><code>./rodar.sh --janela   <span class="coment"># abre a janela gráfica</span>
+./rodar.sh            <span class="coment"># console serial no terminal</span></code></pre>
+              <button type="button" class="copiar" data-copiar="./rodar.sh --janela">Copiar</button>
+            </div>
+            <p class="nota">Para sair do QEMU, pressione <kbd>Ctrl</kbd> + <kbd>A</kbd> e depois <kbd>X</kbd>. Para desligar o BoLinux corretamente, digite <code>desligar</code> no terminal.</p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-requisitos" aria-labelledby="aba-requisitos" hidden>
+            <ul class="lista">
+              <li>Linux x86_64 com acesso root</li>
+              <li><code>gcc</code>, <code>make</code>, <code>dosfstools</code>, <code>util-linux</code></li>
+              <li><code>syslinux</code> e <code>syslinux-common</code></li>
+              <li><code>qemu-system-x86</code> para executar</li>
+            </ul>
+            <h3>Instalação em Debian/Ubuntu</h3>
+            <div class="codigo">
+              <pre><code>sudo apt-get install -y build-essential flex bison bc perl python3 \
+    libelf-dev dosfstools util-linux \
+    syslinux syslinux-common qemu-system-x86 qemu-utils</code></pre>
+              <button type="button" class="copiar" data-copiar="sudo apt-get install -y build-essential flex bison bc perl python3 libelf-dev dosfstools util-linux syslinux syslinux-common qemu-system-x86 qemu-utils">Copiar</button>
+            </div>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-comandos" aria-labelledby="aba-comandos" hidden>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Comando</th><th>O que faz</th></tr></thead>
+                <tbody>
+                  <tr><td><code>ajuda</code></td><td>Mostra a lista de comandos ou detalhes de um comando</td></tr>
+                  <tr><td><code>limpar</code></td><td>Limpa a tela do terminal</td></tr>
+                  <tr><td><code>desligar</code></td><td>Desliga o sistema</td></tr>
+                  <tr><td><code>reiniciar</code></td><td>Reinicia o sistema</td></tr>
+                  <tr><td><code>sergra -bolsh</code></td><td>Abre o bolsh em uma janela do servidor gráfico (X, Alt Gr ou <code>sair</code> fecham)</td></tr>
+                  <tr><td><code>sair</code></td><td>Sai da janela do sergra (só existe dentro dela)</td></tr>
+                  <tr><td><code>boinstall</code></td><td>Instalador do BoLinux no disco (menu de terminal)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-estrutura" aria-labelledby="aba-estrutura" hidden>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>compilar.sh</code></td><td>Compila tudo e gera <code>BoLinux.img</code></td></tr>
+                  <tr><td><code>rodar.sh</code></td><td>Executa no QEMU, em terminal serial ou com <code>--janela</code></td></tr>
+                  <tr><td><code>sistema/</code></td><td>Código do init, do <code>bolsh</code>, do <code>sergra</code>, do <code>boinstall</code> e da biblioteca do sistema</td></tr>
+                  <tr><td><code>raiz/</code></td><td>Conteúdo do sistema raiz: configurações e usuários</td></tr>
+                  <tr><td><code>kernel/bolinux.fragmento</code></td><td>Configuração mínima do kernel</td></tr>
+                  <tr><td><code>bootloader/syslinux/</code></td><td>Configuração do SYSLINUX</td></tr>
+                  <tr><td><code>linux-7.3.9/</code></td><td>Código-fonte do kernel, não modificado</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <a class="docs__mais" href="https://github.com/user22-pixel/BoLinux#readme" target="_blank" rel="noopener">Ler o README completo no GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chamada final -->
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>O código é aberto. Leia, execute, melhore.</h2>
+        <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Repositório no GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="#inicio">
+        <img src="assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="#download">Download</a>
+        <a href="#documentacao">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

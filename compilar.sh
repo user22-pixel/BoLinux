@@ -178,10 +178,10 @@ compilar_programas() {
         "$DIR_BIB/libdisco.bib" \
         "$DIR_BIB/libbo.bib"
 
-    # Servidor gráfico: programa separado do shell.
+    # Servidor gráfico: programa separado do shell, com janela e terminal.
     gcc "${ligar[@]}" "${inc[@]}" \
         -o "$ARVORE/programas/sergra" \
-        "$RAIZ/sistema/sergra/sergra.c" \
+        "$RAIZ/sistema/sergra/"*.c \
         "$DIR_BIB/libgrafica.bib" \
         "$DIR_BIB/libterminal.bib"
 
@@ -298,7 +298,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.5.2026 - compilação"
+    info "BoLinux v0.1 Build 0.6.2026 - compilação"
     verificar_dependencias
     montar_arvore
     compilar_kernel

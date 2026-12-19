@@ -83,6 +83,11 @@ static void preparar_sistemas_de_arquivos(void)
     preparar_diretorios();
     mover_devtmpfs();
     montar("proc", "/info", "proc");
+
+    /* O ptmx (/dis/ptmx) procura a instância do devpts em /dis/pts:
+     * é lá que os pseudo-terminais das janelas do sergra são criados. */
+    mkdir("/dis/pts", 0755);
+    montar("devpts", "/dis/pts", "devpts");
 }
 
 /* Abre um shell em um terminal. Retorna o PID do filho (ou -1). */

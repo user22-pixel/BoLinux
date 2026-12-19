@@ -8,7 +8,8 @@ static const Comando tabela[] = {
     { "limpar",    "Limpa a tela do terminal",                             cmd_limpar },
     { "desligar",  "Desliga o sistema",                                   cmd_desligar },
     { "reiniciar", "Reinicia o sistema",                                   cmd_reiniciar },
-    { "sergra",    "Abre o servidor gráfico com mouse (saia com Alt Gr)", cmd_sergra },
+    { "sergra -bolsh", "Abre o bolsh em uma janela do servidor gráfico", cmd_sergra },
+    { "sair",      "Sai da janela do sergra (só existe dentro dela)",     cmd_sair },
     { "boinstall", "Instalador do BoLinux no disco (menu de terminal)",    cmd_boinstall },
 };
 
@@ -27,7 +28,11 @@ const Comando *comando_buscar(const char *nome)
         return NULL;
 
     for (size_t i = 0; i < total; i++) {
-        if (strcmp(tabela[i].nome, nome) == 0)
+        /* O nome exibido pode ter argumentos ("sergra -bolsh"); a busca
+         * usa apenas a primeira palavra. */
+        size_t tamanho = strcspn(tabela[i].nome, " ");
+        if (strlen(nome) == tamanho &&
+            strncmp(tabela[i].nome, nome, tamanho) == 0)
             return &tabela[i];
     }
 
