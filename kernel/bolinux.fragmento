@@ -1,0 +1,79 @@
+# BoLinux - fragmento de configuração do kernel.
+#
+# Este arquivo é mesclado sobre "make tinyconfig" e depois resolvido com
+# "make olddefconfig". Ele descreve apenas o necessário para o BoLinux v0.1:
+# console serial e de vídeo, disco IDE com raiz FAT32, /proc, /dev, ACPI e ELF.
+#
+# Documentação: wiki/compilacao.md
+
+# Plataforma
+CONFIG_64BIT=y
+CONFIG_SMP=y
+CONFIG_NR_CPUS=4
+CONFIG_MULTIUSER=y
+
+# Saída de mensagens e consoles
+CONFIG_PRINTK=y
+CONFIG_TTY=y
+CONFIG_VT=y
+CONFIG_VT_CONSOLE=y
+CONFIG_VGA_CONSOLE=y
+CONFIG_SERIAL_8250=y
+CONFIG_SERIAL_8250_CONSOLE=y
+
+# Teclado do console de vídeo
+CONFIG_INPUT=y
+CONFIG_INPUT_KEYBOARD=y
+CONFIG_KEYBOARD_ATKBD=y
+
+# Sem initramfs: o sistema raiz está diretamente na imagem FAT32.
+CONFIG_BLK_DEV_INITRD=n
+CONFIG_BINFMT_ELF=y
+CONFIG_BINFMT_SCRIPT=y
+
+# Disco rígido do QEMU (IDE) e raiz FAT32
+CONFIG_BLOCK=y
+CONFIG_ATA=y
+CONFIG_ATA_PIIX=y
+CONFIG_SCSI=y
+CONFIG_BLK_DEV_SD=y
+CONFIG_VFAT_FS=y
+CONFIG_NLS=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_ISO8859_1=y
+
+# Armazenamento e teclado USB (boot de pendrive em máquinas reais)
+CONFIG_USB=y
+CONFIG_USB_SUPPORT=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_EHCI_HCD=y
+CONFIG_USB_OHCI_HCD=y
+CONFIG_USB_UHCI_HCD=y
+CONFIG_USB_STORAGE=y
+CONFIG_HID=y
+CONFIG_HID_GENERIC=y
+CONFIG_USB_HID=y
+
+# Sistemas de arquivos virtuais
+CONFIG_PROC_FS=y
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+# sysfs é exigido pela enumeração de dispositivos USB (não é montado no BoLinux).
+CONFIG_SYSFS=y
+CONFIG_TMPFS=n
+
+# Desligamento e reinício
+CONFIG_ACPI=y
+CONFIG_PCI=y
+
+# Chamadas de sistema usadas pela libc e pelos programas do BoLinux
+CONFIG_FUTEX=y
+CONFIG_EPOLL=y
+CONFIG_SIGNALFD=y
+CONFIG_EVENTFD=y
+CONFIG_TIMERFD=y
+CONFIG_POSIX_TIMERS=y
+
+# Identidade da distribuição no kernel
+CONFIG_LOCALVERSION="-BoLinux"
+CONFIG_DEFAULT_HOSTNAME="BoLinux"

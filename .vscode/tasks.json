@@ -1,0 +1,70 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "BoLinux: compilar e executar",
+            "detail": "Executa compilar.sh e, se a compilação funcionar, abre o QEMU em janela com BoLinux.img",
+            "type": "shell",
+            "command": "./compilar.sh && ./rodar.sh --janela",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "BoLinux: compilar",
+            "detail": "Executa compilar.sh e gera BoLinux.img",
+            "type": "shell",
+            "command": "./compilar.sh",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "BoLinux: executar no QEMU (terminal)",
+            "detail": "Inicia o QEMU no terminal com a imagem já compilada",
+            "type": "shell",
+            "command": "./rodar.sh",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "BoLinux: executar no QEMU (janela)",
+            "detail": "Inicia o QEMU em modo gráfico (janela) com a imagem já compilada",
+            "type": "shell",
+            "command": "./rodar.sh --janela",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}
