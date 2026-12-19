@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.4.2026** - distribuição Linux independente,
+**BoLinux v0.1 Build 0.5.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -55,6 +55,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - `bolsh`: shell interativo em espaço de usuário, separado do kernel
   (iniciado pelo init via chamada de sistema `execve`), com os comandos
   `ajuda`, `limpar`, `desligar`, `reiniciar` e `sergra`
+- `sergra`: servidor gráfico com mouse PS/2 - uma bolinha branca segue o
+  ponteiro na tela gráfica (saia com Alt Gr)
 - Bibliotecas do sistema em `/bib` (`libbo.bib`, `libterminal.bib`,
   `libgrafica.bib`, `libdisco.bib` e `libbolsh.bib`), com extensão própria
   `.bib`, carregadas em tempo de execução pelo carregador `carregador.bib`

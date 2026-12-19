@@ -149,6 +149,15 @@ static struct {
     unsigned short largura;    /* largura efetiva (múltipla de 8) */
 } tela;
 
+/* Área visível mapeada para desenho (aberta por grafica_pintar_preto e
+ * liberada por grafica_fechar_tela). */
+static struct {
+    unsigned char *memoria;
+    size_t tamanho;
+    size_t desvio;             /* início da área visível dentro do mapa */
+    int fd;
+} mapa = { NULL, 0, 0, -1 };
+
 static struct EstadoVga estado_vga;
 
 int grafica_ligar(void)
@@ -200,26 +209,72 @@ void grafica_desligar(void)
 
 int grafica_pintar_preto(void)
 {
-    int fd_mem = open(DISPOSITIVO_MEM, O_RDWR | O_SYNC);
-    if (fd_mem < 0) {
-        printf("grafica: não foi possível abrir %s\n", DISPOSITIVO_MEM);
-        return -1;
+    if (mapa.memoria == NULL) {
+        int fd_mem = open(DISPOSITIVO_MEM, O_RDWR | O_SYNC);
+        if (fd_mem < 0) {
+            printf("grafica: não foi possível abrir %s\n", DISPOSITIVO_MEM);
+            return -1;
+        }
+
+        unsigned int base = tela.barra + (tela.inicio & ~0xFFFu);
+        size_t desvio = tela.inicio - (tela.inicio & ~0xFFFu);
+        size_t tamanho = desvio + (size_t)tela.largura * ALTURA * (BITS / 8);
+
+        unsigned char *memoria = mmap(NULL, tamanho, PROT_READ | PROT_WRITE,
+                                      MAP_SHARED, fd_mem, base);
+        if (memoria == MAP_FAILED) {
+            printf("grafica: não foi possível mapear a memória de vídeo\n");
+            close(fd_mem);
+            return -1;
+        }
+
+        mapa.memoria = memoria;
+        mapa.tamanho = tamanho;
+        mapa.desvio = desvio;
+        mapa.fd = fd_mem;
     }
 
-    unsigned int base = tela.barra + (tela.inicio & ~0xFFFu);
-    size_t desvio = tela.inicio - (tela.inicio & ~0xFFFu);
-    size_t tamanho = desvio + (size_t)tela.largura * ALTURA * (BITS / 8);
-
-    unsigned char *memoria = mmap(NULL, tamanho, PROT_READ | PROT_WRITE,
-                                  MAP_SHARED, fd_mem, base);
-    if (memoria == MAP_FAILED) {
-        printf("grafica: não foi possível mapear a memória de vídeo\n");
-        close(fd_mem);
-        return -1;
-    }
-
-    memset(memoria, 0, tamanho);
-    munmap(memoria, tamanho);
-    close(fd_mem);
+    memset(mapa.memoria, 0, mapa.tamanho);
     return 0;
+}
+
+void grafica_fechar_tela(void)
+{
+    if (mapa.memoria == NULL)
+        return;
+
+    munmap(mapa.memoria, mapa.tamanho);
+    close(mapa.fd);
+    mapa.memoria = NULL;
+    mapa.fd = -1;
+}
+
+int grafica_largura(void)
+{
+    return tela.largura;
+}
+
+int grafica_altura(void)
+{
+    return ALTURA;
+}
+
+/* Escreve um pixel na cor informada (0xRRGGBB), se estiver na tela. */
+static void grafica_pixel(int x, int y, unsigned int cor)
+{
+    if (mapa.memoria == NULL || x < 0 || y < 0 ||
+        x >= (int)tela.largura || y >= ALTURA)
+        return;
+
+    unsigned int *p = (unsigned int *)(mapa.memoria + mapa.desvio +
+                                       (size_t)y * tela.linha) + x;
+    *p = cor;
+}
+
+void grafica_bolinha(int x, int y, int raio, unsigned int cor)
+{
+    for (int dy = -raio; dy <= raio; dy++)
+        for (int dx = -raio; dx <= raio; dx++)
+            if (dx * dx + dy * dy <= raio * raio)
+                grafica_pixel(x + dx, y + dy, cor);
 }

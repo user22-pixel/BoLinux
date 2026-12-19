@@ -8,7 +8,7 @@ static const Comando tabela[] = {
     { "limpar",    "Limpa a tela do terminal",                             cmd_limpar },
     { "desligar",  "Desliga o sistema",                                   cmd_desligar },
     { "reiniciar", "Reinicia o sistema",                                   cmd_reiniciar },
-    { "sergra",    "Abre o servidor gráfico (tela preta; saia com Alt Gr)", cmd_sergra },
+    { "sergra",    "Abre o servidor gráfico com mouse (saia com Alt Gr)", cmd_sergra },
     { "boinstall", "Instalador do BoLinux no disco (menu de terminal)",    cmd_boinstall },
 };
 

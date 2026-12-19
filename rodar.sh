@@ -49,7 +49,7 @@ if [[ "$MODO" == "janela" ]]; then
     fi
 
     exec qemu-system-x86_64 \
-        -name "BoLinux v0.1 Build 0.4.2026" \
+        -name "BoLinux v0.1 Build 0.5.2026" \
         -m 256M \
         -drive file="$IMAGEM",format=raw,if=ide,index=0 \
         -drive file="$DISCO_EXTRA",format=raw,if=ide,index=1 \

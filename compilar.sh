@@ -298,7 +298,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.4.2026 - compilação"
+    info "BoLinux v0.1 Build 0.5.2026 - compilação"
     verificar_dependencias
     montar_arvore
     compilar_kernel
