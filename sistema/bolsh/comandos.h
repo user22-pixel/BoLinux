@@ -24,5 +24,6 @@ int cmd_ajuda(int argc, char **argv);
 int cmd_limpar(int argc, char **argv);
 int cmd_desligar(int argc, char **argv);
 int cmd_reiniciar(int argc, char **argv);
+int cmd_sergra(int argc, char **argv);
 
 #endif /* BOLINUX_COMANDOS_H */

@@ -21,6 +21,11 @@ CONFIG_VGA_CONSOLE=y
 CONFIG_SERIAL_8250=y
 CONFIG_SERIAL_8250_CONSOLE=y
 
+# Tela gráfica do sergra: acesso às portas de I/O e à memória de vídeo
+CONFIG_X86_IOPL_IOPERM=y
+CONFIG_DEVMEM=y
+CONFIG_STRICT_DEVMEM=n
+
 # Teclado do console de vídeo
 CONFIG_INPUT=y
 CONFIG_INPUT_KEYBOARD=y

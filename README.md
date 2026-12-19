@@ -1,11 +1,11 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.1.2026** - distribuição Linux independente,
+**BoLinux v0.1 Build 0.2.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
 configuração mínima própria, e um sistema raiz construído do zero:
-processo `iniciar` (PID 1) e o shell `bolsh`, com 4 comandos internos
+processo `iniciar` (PID 1) e o shell `bolsh`, com 5 comandos internos
 em português.
 
 ## Início rápido
@@ -42,14 +42,14 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 ## O que o sistema tem
 
-- SYSLINUX como bootloader, com menu identificando a versão
+- SYSLINUX como bootloader, com menu identificando a versão (sempre legível e selecionado)
 - Imagem FAT montável diretamente pelo gerenciador de arquivos
 - Kernel Linux `7.3.9-BoLinux` mínimo (sem módulos)
 - Sistema raiz diretamente na imagem, em diretórios e arquivos comuns
   (sem initramfs)
 - `iniciar` (PID 1) que monta `/dis` e `/info` e abre terminais
 - `bolsh`: shell interativo com os comandos `ajuda`, `limpar`,
-  `desligar` e `reiniciar`
+  `desligar`, `reiniciar` e `sergra`
 - Console de vídeo (tty1) e serial (ttyS0)
 
 ## Estrutura resumida
@@ -58,7 +58,7 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 | --- | --- |
 | `compilar.sh` | Compila tudo e gera `BoLinux.img`. |
 | `rodar.sh` | Executa a imagem no QEMU (terminal serial ou `--janela`). |
-| `sistema/` | Código do init e do shell `bolsh`. |
+| `sistema/` | Código do init, do shell `bolsh` e do servidor gráfico `sergra`. |
 | `raiz/` | Conteúdo do sistema raiz (configurações e usuários). |
 | `kernel/bolinux.fragmento` | Configuração mínima do kernel. |
 | `bootloader/syslinux/syslinux.cfg` | Configuração do SYSLINUX. |

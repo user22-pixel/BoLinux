@@ -110,7 +110,12 @@ compilar_programas() {
         "$RAIZ/sistema/bolsh/tabela.c" \
         "$RAIZ/sistema/bolsh/comandos/"*.c
 
-    strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh"
+    # Servidor gráfico: programa separado do shell.
+    gcc -static -O2 -Wall -Wextra \
+        -o "$ARVORE/programas/sergra" \
+        "$RAIZ/sistema/sergra/sergra.c"
+
+    strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra"
     ok "Programas compilados."
 }
 
@@ -215,7 +220,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.1.2026 - compilação"
+    info "BoLinux v0.1 Build 0.2.2026 - compilação"
     verificar_dependencias
     montar_arvore
     compilar_kernel

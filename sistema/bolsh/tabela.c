@@ -8,6 +8,7 @@ static const Comando tabela[] = {
     { "limpar",    "Limpa a tela do terminal",                             cmd_limpar },
     { "desligar",  "Desliga o sistema",                                   cmd_desligar },
     { "reiniciar", "Reinicia o sistema",                                   cmd_reiniciar },
+    { "sergra",    "Abre o servidor gráfico (tela preta; saia com Alt Gr)", cmd_sergra },
 };
 
 static const size_t total = sizeof(tabela) / sizeof(tabela[0]);
