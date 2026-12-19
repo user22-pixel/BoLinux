@@ -1,0 +1,28 @@
+/* BoLinux - declarações do shell bolsh e de seus comandos internos. */
+#ifndef BOLINUX_COMANDOS_H
+#define BOLINUX_COMANDOS_H
+
+#include <stddef.h>
+
+typedef struct Comando Comando;
+
+struct Comando {
+    const char *nome;      /* nome em português */
+    const char *descricao;
+    int (*funcao)(int argc, char **argv);
+};
+
+/* Tabela de comandos (tabela.c). */
+const Comando *comandos_lista(size_t *quantidade);
+const Comando *comando_buscar(const char *nome);
+
+/* Identificação exibida na abertura do shell e pelo comando limpar. */
+void exibir_identificacao(void);
+
+/* Comandos internos, cada um em seu próprio arquivo em comandos/. */
+int cmd_ajuda(int argc, char **argv);
+int cmd_limpar(int argc, char **argv);
+int cmd_desligar(int argc, char **argv);
+int cmd_reiniciar(int argc, char **argv);
+
+#endif /* BOLINUX_COMANDOS_H */
