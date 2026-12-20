@@ -3,9 +3,11 @@
 #define BOLINUX_BOINSTALL_INSTALAR_H
 
 typedef struct {
-    const char *disco;   /* ex.: "/dis/sdb" */
-    unsigned int inicio; /* primeiro setor da partição */
-    unsigned int setores; /* tamanho da partição em setores de 512 bytes */
+    const char *disco;          /* ex.: "/dis/sdb" */
+    unsigned int esp_inicio;    /* primeira partição: ESP (FAT, bootloader) */
+    unsigned int esp_setores;   /* tamanho da ESP em setores de 512 bytes */
+    unsigned int inicio;        /* segunda partição: sistema UltraFS */
+    unsigned int setores;       /* tamanho da partição do sistema */
 } ConfiguracaoInstalacao;
 
 /* Executa a instalação completa. Retorna 0 em sucesso. */

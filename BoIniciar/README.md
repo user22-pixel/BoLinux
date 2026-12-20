@@ -4,7 +4,7 @@ Bootloader próprio do BoLinux, feito do zero para firmware **UEFI** (x86-64).
 Ele substitui completamente o SYSLINUX na inicialização do BoLinux:
 
 - lê o kernel **diretamente do UltraFS**, o sistema de arquivos nativo do
-  BoLinux - nenhuma partição FAT (FAT12/16/32) é necessária;
+  BoLinux - a ESP FAT serve só para o firmware carregar o `.efi`;
 - desenha um menu de texto com a mesma aparência do menu clássico do
   SYSLINUX (caixa azul, título em ciano, barra de seleção branca e contagem
   regressiva);
@@ -45,7 +45,7 @@ padrao = 1
 menu = sim
 
 [entrada]
-rotulo = BoLinux v0.1 Build 0.10.2026
+rotulo = BoLinux v0.2 Build 0.11.2026
 desativada = sim
 
 [entrada]
@@ -54,6 +54,9 @@ kernel = /inicio/vmlinuz
 linha = console=tty0 console=ttyS0,115200 quiet root=/dev/sda \
         rootfstype=ultrafs ro rootwait=15 ip=dhcp init=/iniciar
 ```
+
+Quando o UltraFS está numa partição, o BoIniciar substitui o `root=` por
+`root=PARTUUID=<partição>` antes de iniciar o kernel.
 
 ## Documentação
 

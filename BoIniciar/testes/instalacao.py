@@ -92,8 +92,17 @@ def main():
     finally:
         parar(processo)
 
-    # 2. Confere o UltraFS instalado na partição (início em 1 MiB).
-    deslocamento = str(1024 * 1024)
+    # 2. Confere a ESP e o UltraFS instalado na segunda partição
+    #    (1 MiB de área inicial + 16 MiB de ESP).
+    esp = subprocess.run(
+        ["mdir", "-i", ALVO + "@@1048576", "::/EFI/BOOT/BOOTX64.EFI"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if esp.returncode != 0:
+        print("FALHA: ESP sem /EFI/BOOT/BOOTX64.EFI")
+        return 1
+    print("  [ OK ] ESP com /EFI/BOOT/BOOTX64.EFI")
+
+    deslocamento = str(17 * 1024 * 1024)
     if subprocess.run([RAIZ + "/UltraFS/bin/fsck.ultrafs",
                        "--deslocamento", deslocamento, ALVO],
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
@@ -104,10 +113,10 @@ def main():
                              "--deslocamento", deslocamento, "cat", ALVO,
                              "/inicio/boiniciar.conf"],
                             capture_output=True).stdout
-    if b"root=/dev/sda1" not in config or b" rw " not in config:
+    if b"root=/dev/sdb2" not in config or b" rw " not in config:
         print("FALHA: boiniciar.conf não ajustado para a partição instalada")
         return 1
-    print("  [ OK ] configuração ajustada (root=/dev/sda1, rw)")
+    print("  [ OK ] configuração ajustada (root=/dev/sdb2, rw)")
 
     # 3. Inicia o sistema instalado.
     subprocess.run(["cp", "-f", OVMF_VARIAVEIS, VARIAVEIS], check=True)

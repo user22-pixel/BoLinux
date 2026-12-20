@@ -412,6 +412,36 @@ struct EFI_BLOCK_IO_PROTOCOL {
 };
 
 /* -------------------------------------------------------------------------
+ * Caminho de dispositivo (device path)
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    UINT8 Tipo;
+    UINT8 Subtipo;
+    UINT8 Comprimento[2];
+} EFI_DEVICE_PATH_PROTOCOL;
+
+#define CAMINHO_DISPOSITIVO_MIDIA     4
+#define CAMINHO_MIDIA_DISCO_RIGIDO    1
+#define CAMINHO_DISPOSITIVO_FIM       0x7F
+#define CAMINHO_FIM_SUBTIPO          0xFF
+
+/* Nó "disco rígido" do caminho de dispositivo: identifica a partição em que
+ * o firmware encontrou um volume (comprimento fixo de 42 bytes). O campo
+ * Assinatura guarda o GUID (GPT) ou a assinatura da MBR e NumeroParticao
+ * diz qual partição é - é o que o kernel compara em root=PARTUUID=. */
+typedef struct {
+    EFI_DEVICE_PATH_PROTOCOL Cabecalho;
+    UINT32 NumeroParticao;
+    UINT64 InicioParticao;
+    UINT64 TamanhoParticao;
+    UINT8  Assinatura[16];
+    UINT8  FormatoParticao; /* 1 = MBR, 2 = GPT */
+    UINT8  AssinaturaMbr;   /* 0x01 = assinatura válida */
+} EFI_HARDDRIVE_DEVICE_PATH;
+
+#define TAMANHO_NO_DISCO_RIGIDO 42
+
+/* -------------------------------------------------------------------------
  * Saída gráfica (GOP)
  * ------------------------------------------------------------------------- */
 typedef enum {
@@ -460,11 +490,46 @@ struct EFI_GRAPHICS_OUTPUT_PROTOCOL {
 };
 
 /* -------------------------------------------------------------------------
+ * Sistemas de arquivos do firmware (usado para o log na ESP)
+ * ------------------------------------------------------------------------- */
+typedef struct EFI_FILE_PROTOCOL EFI_FILE_PROTOCOL;
+
+struct EFI_FILE_PROTOCOL {
+    UINT64 Revisao;
+    EFI_STATUS (EFIAPI *Abrir)(EFI_FILE_PROTOCOL *This, EFI_FILE_PROTOCOL **Novo,
+                              CHAR16 *Nome, UINT64 Modo, UINT64 Atributos);
+    EFI_STATUS (EFIAPI *Fechar)(EFI_FILE_PROTOCOL *This);
+    EFI_STATUS (EFIAPI *Apagar)(EFI_FILE_PROTOCOL *This);
+    EFI_STATUS (EFIAPI *Ler)(EFI_FILE_PROTOCOL *This, UINTN *Tamanho, void *Buffer);
+    EFI_STATUS (EFIAPI *Escrever)(EFI_FILE_PROTOCOL *This, UINTN *Tamanho, void *Buffer);
+    EFI_STATUS (EFIAPI *ObterPosicao)(EFI_FILE_PROTOCOL *This, UINT64 *Posicao);
+    EFI_STATUS (EFIAPI *DefinirPosicao)(EFI_FILE_PROTOCOL *This, UINT64 Posicao);
+    EFI_STATUS (EFIAPI *ObterInfo)(EFI_FILE_PROTOCOL *This, EFI_GUID *Tipo,
+                                  UINTN *Tamanho, void *Info);
+    EFI_STATUS (EFIAPI *DefinirInfo)(EFI_FILE_PROTOCOL *This, EFI_GUID *Tipo,
+                                    UINTN Tamanho, void *Info);
+    EFI_STATUS (EFIAPI *Sincronizar)(EFI_FILE_PROTOCOL *This);
+};
+
+#define EFI_FILE_MODO_LER    0x0000000000000001ULL
+#define EFI_FILE_MODO_GRAVAR 0x0000000000000002ULL
+#define EFI_FILE_MODO_CRIAR  0x8000000000000000ULL
+
+typedef struct EFI_SIMPLE_FILE_SYSTEM_PROTOCOL EFI_SIMPLE_FILE_SYSTEM_PROTOCOL;
+
+struct EFI_SIMPLE_FILE_SYSTEM_PROTOCOL {
+    UINT64 Revisao;
+    EFI_STATUS (EFIAPI *AbrirVolume)(EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *This,
+                                    EFI_FILE_PROTOCOL **Raiz);
+};
+
+/* -------------------------------------------------------------------------
  * GUIDs dos protocolos usados
  * ------------------------------------------------------------------------- */
 extern const EFI_GUID efi_guid_loaded_image;
 extern const EFI_GUID efi_guid_block_io;
 extern const EFI_GUID efi_guid_gop;
 extern const EFI_GUID efi_guid_device_path;
+extern const EFI_GUID efi_guid_simple_file_system;
 
 #endif /* BOINICIAR_EFI_H */

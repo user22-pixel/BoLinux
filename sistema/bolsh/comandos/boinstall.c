@@ -19,7 +19,7 @@
 
 int cmd_boinstall(int argc, char **argv)
 {
-    if (disco_raiz_eh_particao()) {
+    if (!disco_sistema_ao_vivo()) {
         printf("boinstall: este instalador só funciona no sistema ao vivo (BoLinux.img).\n");
         printf("O BoLinux já está instalado neste disco.\n");
         return 1;

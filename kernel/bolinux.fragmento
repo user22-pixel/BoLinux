@@ -1,7 +1,7 @@
 # BoLinux - fragmento de configuração do kernel.
 #
 # Este arquivo é mesclado sobre "make tinyconfig" e depois resolvido com
-# "make olddefconfig". Ele descreve apenas o necessário para o BoLinux v0.1:
+# "make olddefconfig". Ele descreve apenas o necessário para o BoLinux v0.2:
 # console serial e de vídeo, disco IDE com raiz UltraFS, /proc, /dev, ACPI e ELF.
 #
 # Documentação: wiki/compilacao.md
@@ -64,6 +64,10 @@ CONFIG_ATA_PIIX=y
 CONFIG_SATA_AHCI=y
 CONFIG_SCSI=y
 CONFIG_BLK_DEV_SD=y
+# NVMe: disco interno de notebooks modernos (o BoIniciar identifica a
+# partição do sistema por PARTUUID, então o nome /dev/... não importa).
+CONFIG_NVME_CORE=y
+CONFIG_BLK_DEV_NVME=y
 # Nenhum sistema de arquivos convencional: nem o bootloader nem o sistema
 # dependem de FAT.
 CONFIG_VFAT_FS=n
@@ -76,6 +80,8 @@ CONFIG_USB_EHCI_HCD=y
 CONFIG_USB_OHCI_HCD=y
 CONFIG_USB_UHCI_HCD=y
 CONFIG_USB_STORAGE=y
+# Pendrives USB 3.0 modernos que usam UAS (além do modo bulk-only)
+CONFIG_USB_UAS=y
 CONFIG_HID=y
 CONFIG_HID_GENERIC=y
 CONFIG_USB_HID=y
@@ -112,6 +118,8 @@ CONFIG_E1000=y
 CONFIG_E1000E=y
 CONFIG_NET_VENDOR_REALTEK=y
 CONFIG_8139TOO=y
+# Realtek RTL8111/8168/8411 (Gigabit Ethernet de notebooks e placas comuns)
+CONFIG_R8169=y
 # Placas comuns em outros emuladores/hipervisores:
 # PCnet (padrão do VirtualBox) e NE2000 PCI (Limbo e emuladores antigos)
 CONFIG_PCNET32=y

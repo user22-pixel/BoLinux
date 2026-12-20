@@ -42,7 +42,8 @@ verificar_dependencias() {
     local faltando=()
     local ferramenta
 
-    for ferramenta in gcc make ld ar objcopy truncate du find; do
+    for ferramenta in gcc make ld ar objcopy truncate du find \
+                      mkfs.vfat mmd mcopy sfdisk; do
         if ! command -v "$ferramenta" >/dev/null 2>&1; then
             faltando+=("$ferramenta")
         fi
@@ -50,7 +51,7 @@ verificar_dependencias() {
 
     if ((${#faltando[@]} > 0)); then
         erro "Ferramentas ausentes: ${faltando[*]}"
-        echo "Instale com: sudo apt-get install -y build-essential binutils coreutils"
+        echo "Instale com: sudo apt-get install -y build-essential binutils coreutils dosfstools mtools"
         echo "Veja também: wiki/dependencias.md"
         exit 1
     fi
@@ -280,24 +281,34 @@ montar_arvore() {
 # Imagem de disco
 # ---------------------------------------------------------------------------
 gerar_imagem() {
-    info "Criando a imagem de disco BoLinux.img..."
+    info "Criando a imagem de disco BoLinux.img (UEFI)..."
 
     local raiz="$SAIDA/raiz.ufs"
+    local esp="$SAIDA/esp.img"
 
     mkdir -p "$SAIDA"
 
-    # 1. Sistema completo dentro de um único volume UltraFS, sem área de
-    #    boot FAT e sem tabela de partições: o BoIniciar entende o UltraFS
-    #    e lê o kernel diretamente dele. O kernel também fica em /inicio,
-    #    junto do bootloader e da configuração do menu.
+    # 1. Kernel, bootloader, menu e marcador do modo ao vivo em /inicio.
+    #    O marcador /inicio/ao-vivo diz ao init que o sistema roda da imagem
+    #    (copia para a RAM); o instalador o remove do sistema copiado para o
+    #    disco.
     mkdir -p "$ARVORE/inicio"
     cp "$VMLINUZ" "$ARVORE/inicio/vmlinuz"
     cp "$DIR_BOINICIAR/bin/BoIniciar.efi" "$ARVORE/inicio/BoIniciar.efi"
     cp "$RAIZ/bootloader/boiniciar/boiniciar.conf" \
         "$ARVORE/inicio/boiniciar.conf"
+    : > "$ARVORE/inicio/ao-vivo"
 
-    # 2. O volume é criado com folga para a cópia e depois recortado para o
-    #    tamanho exato usado: a imagem final não reserva espaço vazio.
+    # 2. ESP (FAT) com o bootloader no caminho padrão do firmware UEFI:
+    #    o firmware carrega /EFI/BOOT/BOOTX64.EFI sem entrada NVRAM.
+    rm -f "$esp"
+    truncate -s 16M "$esp"
+    mkfs.vfat -F 16 -n BOLINUXESP "$esp" >/dev/null
+    mmd -i "$esp" ::/EFI ::/EFI/BOOT
+    mcopy -i "$esp" -o "$DIR_BOINICIAR/bin/BoIniciar.efi" ::/EFI/BOOT/BOOTX64.EFI
+
+    # 3. O volume UltraFS é criado com folga para a cópia e depois recortado
+    #    para o tamanho exato usado.
     rm -f "$raiz"
     local bytes
     bytes="$(du -sb "$ARVORE" | cut -f1)"
@@ -308,7 +319,22 @@ gerar_imagem() {
     "$DIR_ULTRAFS/bin/ultrafs" popular "$raiz" "$ARVORE" /
     "$DIR_ULTRAFS/bin/ultrafs-expandir" --exato "$raiz" >/dev/null
 
-    mv -f "$raiz" "$IMAGEM"
+    # 4. A imagem é um disco UEFI completo: MBR com a ESP (carregada pelo
+    #    firmware) e o UltraFS ao lado. Serve tanto para o QEMU quanto para
+    #    dd em pendrive/hardware real - o BoIniciar acha o UltraFS na
+    #    segunda partição e o kernel usa root=PARTUUID.
+    local inicio_esp=2048 setores_esp=32768
+    local inicio_sistema=$((inicio_esp + setores_esp))
+    local setores_sistema=$(( ($(stat -c %s "$raiz") + 511) / 512 ))
+    rm -f "$IMAGEM"
+    truncate -s $(( (inicio_sistema + setores_sistema) * 512 )) "$IMAGEM"
+    sfdisk "$IMAGEM" >/dev/null <<EOF
+label: dos
+start=$inicio_esp, size=$setores_esp, type=ef
+start=$inicio_sistema, size=$setores_sistema, type=83
+EOF
+    dd if="$esp" of="$IMAGEM" bs=512 seek=$inicio_esp conv=notrunc status=none
+    dd if="$raiz" of="$IMAGEM" bs=512 seek=$inicio_sistema conv=notrunc status=none
 
     ok "Imagem criada: $IMAGEM ($(( $(stat -c %s "$IMAGEM") / 1024 )) KiB)"
 }
@@ -317,7 +343,7 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.10.2026 - compilação"
+    info "BoLinux v0.2 Build 0.11.2026 - compilação"
     verificar_dependencias
     compilar_ultrafs
     montar_arvore
@@ -329,6 +355,7 @@ main() {
     ok "Compilação concluída com sucesso!"
     echo "   Imagem pronta para execução: $IMAGEM"
     echo "   Execute no QEMU com: ./rodar.sh"
+    echo "   Pendrive/hardware real: grave $IMAGEM com dd (UEFI)"
 }
 
 main "$@"

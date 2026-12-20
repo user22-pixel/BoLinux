@@ -43,7 +43,7 @@
       <div class="inicio__bola" aria-hidden="true"></div>
       <div class="container inicio__grade">
         <div class="inicio__texto">
-          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.10.2026</p>
+          <p class="selo revelar"><span class="selo__ponto"></span> v0.2 · Build 0.11.2026</p>
           <h1 class="revelar">Bo<span>Linux</span></h1>
           <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero sobre o UltraFS - o sistema de arquivos próprio - e um shell próprio que fala português.</p>
           <div class="inicio__acoes revelar">
@@ -96,17 +96,17 @@
           <article class="recurso revelar">
             <span class="recurso__num">06</span>
             <h3>Instalador no disco</h3>
-            <p>O <code>boinstall</code> particiona, grava o sistema padrão da imagem e deixa o disco inicializável, por um menu de terminal.</p>
+            <p>O <code>boinstall</code> cria a ESP com o bootloader e a partição UltraFS, grava o sistema padrão da imagem e deixa o disco inicializável (raiz encontrada por <code>PARTUUID</code>), por um menu de terminal.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">07</span>
             <h3>Boot próprio: BoIniciar</h3>
-            <p>Bootloader próprio do BoLinux, por UEFI, com o menu clássico do SYSLINUX recriado: ele lê o kernel direto do UltraFS, sem nenhuma partição FAT.</p>
+            <p>Bootloader próprio do BoLinux, por UEFI, com o menu clássico do SYSLINUX recriado: ele lê o kernel direto do UltraFS - a ESP FAT só carrega o <code>.efi</code>, nunca o sistema.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">08</span>
             <h3>Vídeo e serial</h3>
-            <p>Console de vídeo em <code>tty1</code> (a roda do mouse rola o texto) e console serial em <code>ttyS0</code>, com firmware UEFI (OVMF no QEMU), sem BIOS legado.</p>
+            <p>Console de vídeo em <code>tty1</code> (a roda do mouse rola o texto) e console serial em <code>ttyS0</code>, com firmware UEFI (OVMF no QEMU), sem BIOS legado. Testado também em hardware real: notebook Samsung 750XGK, iniciado por pendrive UEFI.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">10</span>
@@ -131,11 +131,11 @@
           <p>O BoLinux não deriva de outra distribuição. Ele usa o kernel Linux sem modificações no código-fonte e constrói todo o resto: o init, o shell, as bibliotecas, o servidor gráfico e o instalador.</p>
           <p>O shell é iniciado pelo init por <code>execve</code> e toda a comunicação com o kernel acontece por chamadas de sistema. É um sistema para estudar, executar e modificar.</p>
           <div class="limites">
-            <h3>Limitações da v0.1</h3>
+            <h3>Limitações da v0.2</h3>
             <ul>
               <li>Sem rede, interface gráfica completa ou multiusuário.</li>
               <li>O shell não tem pipes nem redirecionamento.</li>
-              <li>O <code>boinstall</code> funciona só no sistema ao vivo, com uma partição UltraFS (expandida na instalação) e UEFI.</li>
+              <li>O <code>boinstall</code> funciona só no sistema ao vivo, com ESP + partição UltraFS (expandida na instalação) e UEFI.</li>
             </ul>
           </div>
         </div>
@@ -162,11 +162,12 @@
             <h3>BoLinux.img</h3>
             <p>Imagem inicializável (um único volume UltraFS) com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
             <ul class="download__dados">
-              <li><span>Versão</span>v0.1 Build 0.10.2026</li>
+              <li><span>Versão</span>v0.2 Build 0.11.2026</li>
               <li><span>Tamanho</span>raiz exata</li>
               <li><span>Arquitetura</span>x86_64</li>
             </ul>
             <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux/raw/main/BoLinux.img">Baixar imagem</a>
+            <p>A mesma imagem serve para pendrive/hardware real (UEFI): grave com <code>dd</code> - ela inclui a ESP FAT mínima com <code>/EFI/BOOT/BOOTX64.EFI</code> e o UltraFS.</p>
           </article>
           <article class="download revelar">
             <p class="download__tipo">Código-fonte</p>
@@ -240,7 +241,7 @@
                   <tr><td><code>sergra -bolsh</code></td><td>Abre o bolsh em uma janela do servidor gráfico, com barra de rolagem (o X pergunta antes de fechar; Alt Gr ou <code>sair</code> fecham direto)</td></tr>
                   <tr><td><code>sair</code></td><td>Sai da janela do sergra (só existe dentro dela)</td></tr>
                   <tr><td><code>boinstall</code></td><td>Instalador do BoLinux no disco (menu de terminal)</td></tr>
-                  <tr><td><code>bop listar</code></td><td>Lista todos os pacotes</td></tr>
+                  <tr><td><code>bop listar</code></td><td>Lista todos os pacotes, com a build de cada um</td></tr>
                   <tr><td><code>bop instalar</code></td><td>Baixa e instala um pacote de número da listagem</td></tr>
                 </tbody>
               </table>

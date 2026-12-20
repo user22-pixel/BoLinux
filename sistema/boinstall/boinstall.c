@@ -18,7 +18,8 @@
 #include "menu.h"
 #include "versao.h"
 
-#define INICIO_PARTICAO 2048u /* 1 MiB */
+#define INICIO_PARTICAO 2048u   /* 1 MiB */
+#define SETORES_ESP     32768u  /* ESP de 16 MiB: FAT com o BoIniciar.efi */
 #define MAXIMO_KERNELS  16
 
 typedef struct {
@@ -86,7 +87,10 @@ static int submenu_disco(EstadoConfiguracao *estado)
         return 0;
     }
 
-    unsigned long long setores_disponiveis = disco->tamanho / 512 - INICIO_PARTICAO;
+    /* A primeira partição (ESP, 16 MiB) é reservada para o bootloader; o
+     * restante é dividido entre as opções de tamanho do sistema. */
+    unsigned long long setores_disponiveis =
+        disco->tamanho / 512 - INICIO_PARTICAO - SETORES_ESP;
 
     static const unsigned int opcoes_mib[] = { 64, 128, 256, 512 };
     enum { MAXIMO_OPCOES = 6 };
@@ -240,7 +244,8 @@ static void acao_instalar(EstadoConfiguracao *estado)
     snprintf(resumo, sizeof resumo,
              "Resumo da instalação:\n\n"
              "  Disco:         %s (%llu MiB)\n"
-             "  Partição:      %u MiB, início em 1 MiB\n"
+             "  ESP (UEFI):    16 MiB (BoIniciar.efi)\n"
+             "  Sistema:       %u MiB, início em 17 MiB\n"
              "                 (volume UltraFS)\n"
              "  Inicialização: %s\n"
              "  Kernel:        %s\n\n"
@@ -258,6 +263,8 @@ static void acao_instalar(EstadoConfiguracao *estado)
     ConfiguracaoInstalacao configuracao = {
         estado->disco_caminho,
         INICIO_PARTICAO,
+        SETORES_ESP,
+        INICIO_PARTICAO + SETORES_ESP,
         estado->setores,
     };
 
@@ -304,8 +311,8 @@ static void modo_interativo(void)
         if (estado.disco_configurado) {
             snprintf(detalhe_disco, sizeof detalhe_disco,
                      "Disco: %s (%llu MiB)\n"
-                     "Partição: %u MiB (UltraFS)\n"
-                     "Início: 1 MiB\n\n"
+                     "ESP (UEFI): 16 MiB\n"
+                     "Sistema: %u MiB (UltraFS)\n\n"
                      "Enter para alterar.",
                      estado.disco_nome,
                      estado.disco_tamanho / (1024 * 1024),
@@ -398,13 +405,15 @@ static int modo_automatico(const char *alvo)
         return 1;
     }
 
-    unsigned long long setores = tamanho / 512 - INICIO_PARTICAO;
+    unsigned long long setores = tamanho / 512 - INICIO_PARTICAO - SETORES_ESP;
     if (setores > 0xFFFFFFFFull)
         setores = 0xFFFFFFFFull;
 
     ConfiguracaoInstalacao configuracao = {
         caminho,
         INICIO_PARTICAO,
+        SETORES_ESP,
+        INICIO_PARTICAO + SETORES_ESP,
         (unsigned int)setores,
     };
 
@@ -439,7 +448,7 @@ int main(int argc, char **argv)
         }
     }
 
-    if (disco_raiz_eh_particao()) {
+    if (!disco_sistema_ao_vivo()) {
         printf("boinstall: este instalador só funciona no sistema ao vivo (BoLinux.img).\n");
         printf("O BoLinux já está instalado neste disco.\n");
         return 1;

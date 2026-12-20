@@ -7,11 +7,25 @@
 #include "boiniciar.h"
 #include "carregador.h"
 #include "serial.h"
+#include "tela.h"
+#include "log.h"
 
 static void imprimir(const char *texto)
 {
     serial_imprimir(texto);
     serial_imprimir("\n");
+    log_escrever(texto);
+}
+
+/* Mostra o andamento na tela do menu (abaixo da caixa), além da serial:
+ * sem isso, um travamento e um carregamento lento ficam indistinguíveis. */
+static void status(int linha, const char *texto)
+{
+    tela_preencher(0, linha, TELA_LARGURA, 1, ' ',
+                   ATTR(COR_CINZA_CLARO, COR_PRETO));
+    tela_texto(2, linha, texto, ATTR(COR_BRANCO, COR_PRETO));
+    tela_atualizar();
+    log_escrever(texto);
 }
 
 EFI_STATUS carregador_iniciar(const entrada_menu *entrada, ufs_leitor *leitor)
@@ -28,8 +42,10 @@ EFI_STATUS carregador_iniciar(const entrada_menu *entrada, ufs_leitor *leitor)
     EFI_STATUS estado;
 
     imprimir("BoIniciar: lendo o kernel do UltraFS...");
+    status(4, "Lendo o kernel do UltraFS...");
     if (ufs_ler_arquivo(leitor, entrada->kernel, &dados, &tamanho) != 0) {
         imprimir("BoIniciar: kernel não encontrado no UltraFS.");
+        status(4, "Kernel não encontrado no UltraFS.");
         return EFI_NOT_FOUND;
     }
     {
@@ -37,13 +53,16 @@ EFI_STATUS carregador_iniciar(const entrada_menu *entrada, ufs_leitor *leitor)
         snprintf(aviso, sizeof aviso, "BoIniciar: kernel lido (%lu bytes).",
                  (unsigned long)tamanho);
         imprimir(aviso);
+        status(4, aviso + 11);
     }
 
+    status(5, "Carregando a imagem EFI do kernel...");
     estado = bs->LoadImage(FALSE, efi_imagem, NULL, dados,
                            (UINTN)tamanho, &kernel);
     efi_liberar(dados);
     if (!efi_sucesso(estado)) {
         imprimir("BoIniciar: o kernel não pôde ser carregado como imagem EFI.");
+        status(5, "Falha: o kernel não pôde ser carregado como imagem EFI.");
         return estado;
     }
 
@@ -71,9 +90,17 @@ EFI_STATUS carregador_iniciar(const entrada_menu *entrada, ufs_leitor *leitor)
     }
 
     imprimir("BoIniciar: iniciando o kernel...");
+    status(6, "Iniciando o kernel...");
     estado = bs->StartImage(kernel, &tamanho_saida, &saida);
 
     /* StartImage só retorna se o kernel saiu ou falhou. */
+    {
+        char fim[160];
+        snprintf(fim, sizeof fim, "O kernel retornou (status 0x%llx).",
+                 (unsigned long long)estado);
+        imprimir(fim);
+        status(7, fim);
+    }
     if (saida != NULL && tamanho_saida > 0) {
         serial_imprimir("BoIniciar: o kernel encerrou com mensagem: ");
         while (*saida != 0) {

@@ -29,7 +29,7 @@ O script:
 
 1. inicia o QEMU com OVMF e entrega o `BoIniciar.efi` ao firmware pelo
    mecanismo `-kernel` (fw_cfg) - nenhuma partição FAT é usada;
-2. anexa `BoLinux.img` (UltraFS puro) como disco;
+2. anexa `BoLinux.img` (disco UEFI: ESP + UltraFS) como disco;
 3. captura a saída serial em arquivo;
 4. verifica a presença das mensagens esperadas do bootloader, do menu e do
    kernel;
@@ -45,7 +45,7 @@ Requisitos: `qemu-system-x86` e `ovmf`.
 1. inicia o BoLinux ao vivo, espera o shell e executa
    `boinstall --automatico /dev/sdb` em um disco descartável;
 2. confere o UltraFS instalado com o `fsck` e a configuração ajustada
-   (`root=/dev/sda1`, `rw`);
+   (`root=/dev/sdX2`, `rw`; no boot o BoIniciar usa `root=PARTUUID=`);
 3. inicia o sistema instalado a partir do disco e espera o shell.
 
 ```bash

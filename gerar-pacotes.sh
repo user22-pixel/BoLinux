@@ -48,7 +48,7 @@ if [[ ! -x "$GERENCIADOR/build/empacotar" || ! -x "$GERENCIADOR/build/gerar-indi
 fi
 
 VERSAO_EXIBICAO="$(sed -n 's/^#define BOLINUX_VERSAO[[:space:]]*"\(.*\)"/\1/p' "$RAIZ/sistema/biblioteca/versao.h")"
-# O identificador exibido é "v0.1"; nos pacotes a versão é só "0.1".
+# O identificador exibido é "v0.2"; nos pacotes a versão é só "0.2".
 VERSAO="${VERSAO_EXIBICAO#v}"
 BUILD="$(sed -n 's/^#define BOLINUX_BUILD[[:space:]]*"Build \(.*\)"/\1/p' "$RAIZ/sistema/biblioteca/versao.h")"
 if [[ -z "$VERSAO" || -z "$BUILD" ]]; then

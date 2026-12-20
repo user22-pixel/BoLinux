@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.10.2026** - distribuição Linux independente,
+**BoLinux v0.2 Build 0.11.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -15,7 +15,7 @@ execução pelo carregador `carregador.bib`.
 ## Início rápido
 
 ```bash
-# 1. Compilar tudo e gerar BoLinux.img
+# 1. Compilar tudo e gerar BoLinux.img (QEMU ou pendrive UEFI)
 ./compilar.sh
 
 # 2. Inicializar no QEMU
@@ -25,6 +25,14 @@ execução pelo carregador `carregador.bib`.
 
 Para sair do QEMU: `Ctrl+A` e depois `X`. Para desligar o BoLinux
 corretamente, digite `desligar` no terminal.
+
+A mesma imagem serve para pendrive ou hardware real (UEFI): ela já é um
+disco com ESP FAT mínima (`/EFI/BOOT/BOOTX64.EFI`) + UltraFS.
+
+```bash
+# troque /dev/sdX pelo pendrive certo (todo o conteúdo será apagado)
+sudo dd if=BoLinux.img of=/dev/sdX bs=4M conv=fsync status=progress
+```
 
 ## Requisitos
 
@@ -45,14 +53,18 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 ## O que o sistema tem
 
 - Inicialização por **UEFI** (firmware OVMF no QEMU), sem BIOS legado
+- **Testado em hardware real**: notebook Samsung 750XGK (Intel Raptor
+  Lake-P, disco NVMe), iniciado por pendrive UEFI - boot, menu, kernel e
+  shell no console de vídeo funcionando (o `sergra` gráfico ainda exige
+  VGA/Bochs VBE, disponível só no QEMU)
 - **BoIniciar** (`BoIniciar/`): bootloader próprio do BoLinux, com o menu
   clássico do SYSLINUX recriado (caixa azul, título, seleção e contagem),
-  escrito do zero em C sobre UEFI - sem SYSLINUX, sem FAT e sem outro
-  bootloader
+  escrito do zero em C sobre UEFI - sem SYSLINUX e sem outro bootloader
 - Sistema de arquivos próprio **UltraFS** (em `UltraFS/`): formato
   binário original com assinatura `ULTRAFS`, journal próprio, CRC32C,
   extensões e expansão de volume - a raiz do BoLinux fica nele e o
-  BoIniciar lê o kernel diretamente dele, sem nenhuma partição FAT
+  BoIniciar lê o kernel diretamente dele (a ESP FAT só carrega o `.efi`,
+  não o sistema)
 - Modo ao vivo (`BoLinux.img`): o sistema roda inteiro na memória RAM -
   a imagem nunca é gravada e as alterações somem ao reiniciar; no sistema
   instalado no disco as alterações são salvas
@@ -96,7 +108,7 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 | Caminho | Conteúdo |
 | --- | --- |
-| `compilar.sh` | Compila tudo e gera `BoLinux.img`. |
+| `compilar.sh` | Compila tudo e gera `BoLinux.img` (disco UEFI: ESP + UltraFS; serve para QEMU e pendrive). |
 | `rodar.sh` | Executa no QEMU (terminal serial ou `--janela`) com `BoLinux.img` e o disco de instalação. |
 | `sistema/` | Código do init, do shell `bolsh`, do servidor gráfico `sergra`, do instalador `boinstall`, das bibliotecas do sistema (incluindo rede e pacotes `.bop`) e do carregador. |
 | `raiz/` | Conteúdo do sistema raiz (configurações e usuários). |
@@ -133,14 +145,16 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 | [wiki/solucao-de-problemas.md](wiki/solucao-de-problemas.md) | Problemas conhecidos e soluções. |
 | [wiki/desenvolvimento.md](wiki/desenvolvimento.md) | Convenções para mexer no código. |
 
-## Limitações da v0.1
+## Limitações da v0.2
 
 Sem multiplexação de terminais nem multiusuário; a interface gráfica se
 resume à janela do `sergra` e o shell não tem pipes nem redirecionamento.
 O servidor gráfico `sergra` ainda usa o modo VGA/Bochs VBE do QEMU, que não
 existe no firmware UEFI: no modo UEFI o console funciona pelo framebuffer
 da UEFI e pela serial. O instalador `boinstall` só funciona no sistema ao
-vivo (`BoLinux.img`), cria uma partição UltraFS (expandida para todo o
-disco na instalação) e assume que o disco instalado será `/dev/sda1` no
-boot.
+vivo (`BoLinux.img`) e cria duas partições no disco: a ESP FAT (16 MiB) com
+`/EFI/BOOT/BOOTX64.EFI` e a partição UltraFS com o sistema (expandida para
+todo o restante do disco). O BoIniciar passa ao kernel o `root=PARTUUID=`
+da partição onde achou o UltraFS, então qualquer disco serve (SATA, USB ou
+NVMe - não depende mais de `/dev/sda`).
 É uma primeira versão real e funcional, com espaço para crescer.

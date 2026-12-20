@@ -329,6 +329,35 @@ static void preencher_chs(unsigned int lba, unsigned char *saida)
     saida[2] = (unsigned char)(cilindro & 0xFF);
 }
 
+static void preencher_particao(unsigned char *mbr, int indice,
+                               unsigned char tipo,
+                               unsigned int inicio, unsigned int setores)
+{
+    unsigned char *entrada = mbr + 446 + indice * 16;
+
+    entrada[0] = 0x00; /* não ativa: não há cadeia de boot na MBR */
+    preencher_chs(inicio, entrada + 1);
+    entrada[4] = tipo;
+    preencher_chs(inicio + setores - 1, entrada + 5);
+    ler_uint32(entrada + 8, inicio);
+    ler_uint32(entrada + 12, setores);
+}
+
+static int gravar_mbr(const char *caminho, const unsigned char *mbr)
+{
+    int descritor = open(caminho, O_WRONLY);
+    if (descritor < 0)
+        return -1;
+
+    ssize_t escritos = pwrite(descritor, mbr, SETOR, 0);
+    int resultado = fsync(descritor);
+    close(descritor);
+
+    if (escritos != (ssize_t)SETOR)
+        return -1;
+    return resultado;
+}
+
 int disco_gravar_mbr(const char *caminho, unsigned int inicio, unsigned int setores)
 {
     unsigned char mbr[SETOR];
@@ -337,29 +366,33 @@ int disco_gravar_mbr(const char *caminho, unsigned int inicio, unsigned int seto
 
     /* Sem código de boot: a inicialização é feita pelo BoIniciar (UEFI),
      * que não usa a MBR. A tabela de partições continua necessária para o
-     * kernel expor a raiz instalada como /dev/sda1. */
-    unsigned char *entrada = mbr + 446;
-    entrada[0] = 0x00; /* não ativa: não há cadeia de boot na MBR */
-    preencher_chs(inicio, entrada + 1);
-    entrada[4] = 0x83; /* Linux (UltraFS) */
-    preencher_chs(inicio + setores - 1, entrada + 5);
-    ler_uint32(entrada + 8, inicio);
-    ler_uint32(entrada + 12, setores);
+     * kernel expor a raiz instalada como /dev/sdaN. */
+    preencher_particao(mbr, 0, 0x83 /* Linux (UltraFS) */, inicio, setores);
 
     mbr[510] = 0x55;
     mbr[511] = 0xAA;
 
-    int descritor = open(caminho, O_WRONLY);
-    if (descritor < 0)
-        return -1;
+    return gravar_mbr(caminho, mbr);
+}
 
-    ssize_t escritos = pwrite(descritor, mbr, sizeof mbr, 0);
-    int resultado = fsync(descritor);
-    close(descritor);
+int disco_gravar_mbr_esp(const char *caminho,
+                         unsigned int esp_inicio, unsigned int esp_setores,
+                         unsigned int sistema_inicio, unsigned int sistema_setores)
+{
+    unsigned char mbr[SETOR];
 
-    if (escritos != (ssize_t)sizeof mbr)
-        return -1;
-    return resultado;
+    memset(mbr, 0, sizeof mbr);
+
+    /* 1. ESP: partição FAT onde o firmware UEFI procura o bootloader
+     *    (caminho padrão /EFI/BOOT/BOOTX64.EFI). */
+    preencher_particao(mbr, 0, 0xEF, esp_inicio, esp_setores);
+    /* 2. Sistema: volume UltraFS lido pelo BoIniciar. */
+    preencher_particao(mbr, 1, 0x83, sistema_inicio, sistema_setores);
+
+    mbr[510] = 0x55;
+    mbr[511] = 0xAA;
+
+    return gravar_mbr(caminho, mbr);
 }
 
 int disco_reler(const char *caminho)
@@ -385,4 +418,27 @@ int disco_raiz_eh_particao(void)
 
     return comprimento > 0 &&
            nome[comprimento - 1] >= '0' && nome[comprimento - 1] <= '9';
+}
+
+int disco_sistema_ao_vivo(void)
+{
+    return access("/inicio/ao-vivo", F_OK) == 0;
+}
+
+int disco_caminho_particao(const char *disco, int numero,
+                           char *saida, size_t tamanho)
+{
+    const char *nome = disco_nome_base(disco);
+    size_t comprimento = strlen(nome);
+
+    if (comprimento == 0)
+        return -1;
+
+    int termina_em_digito = nome[comprimento - 1] >= '0' &&
+                           nome[comprimento - 1] <= '9';
+
+    snprintf(saida, tamanho, "/dis/%s%s%d", nome,
+             termina_em_digito ? "p" : "", numero);
+
+    return 0;
 }

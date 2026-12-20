@@ -8,6 +8,7 @@
 #include "boiniciar.h"
 #include "menu.h"
 #include "tela.h"
+#include "log.h"
 
 #define MARGEM          10
 #define LINHAS_MENU     12
@@ -117,6 +118,17 @@ static void desenhar_menu(const configuracao_menu *config,
                               GLIFO_CANTO_INF_ESQ, GLIFO_CANTO_INF_DIR);
 }
 
+/* Contagem regressiva visível: se o número parar de mudar, o laço do menu
+ * travou (e não é só o carregamento do kernel demorando). */
+static void desenhar_contagem(int segundos)
+{
+    char texto[48];
+
+    snprintf(texto, sizeof texto, "Iniciando em %d s...", segundos);
+    tela_preencher(0, TELA_ALTURA - 1, TELA_LARGURA, 1, ' ', COR_CONTAGEM);
+    tela_texto(2, TELA_ALTURA - 1, texto, COR_CONTAGEM);
+}
+
 const entrada_menu *menu_executar(const configuracao_menu *config)
 {
     int visiveis[MENU_MAX_ENTRADAS];
@@ -134,6 +146,7 @@ const entrada_menu *menu_executar(const configuracao_menu *config)
         return &config->entradas[config->entrada_padrao];
 
     restante = config->tempo * 10;
+    log_escrever("menu: aberto");
 
     for (;;) {
         tecla t = TECLA_NENHUMA;
@@ -145,14 +158,30 @@ const entrada_menu *menu_executar(const configuracao_menu *config)
         }
 
         tela_atualizar();
+
+        /* No primeiro ciclo, registra cada etapa no log: se o boot travar,
+         * a última linha mostra onde foi. */
+        if (restante == config->tempo * 10)
+            log_escrever("menu: esperando");
         tela_esperar(100);
+        if (restante == config->tempo * 10)
+            log_escrever("menu: lendo tecla");
 
         tem_tecla = tela_ler_tecla(&t);
 
         if (restante > 0) {
+            if (restante % 10 == 0) {
+                char aviso[48];
+
+                snprintf(aviso, sizeof aviso, "menu: restante %d", restante / 10);
+                log_escrever(aviso);
+                desenhar_contagem(restante / 10);
+            }
             restante--;
-            if (restante == 0 && config->tempo > 0)
+            if (restante == 0 && config->tempo > 0) {
+                log_escrever("menu: contagem concluida");
                 return &config->entradas[config->entrada_padrao];
+            }
         }
 
         if (!tem_tecla)

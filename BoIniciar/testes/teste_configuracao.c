@@ -26,7 +26,7 @@ int main(void)
         "menu = sim\n"
         "\n"
         "[entrada]\n"
-        "rotulo = BoLinux v0.1 Build 0.10.2026\n"
+        "rotulo = BoLinux v0.2 Build 0.11.2026\n"
         "desativada = sim\n"
         "\n"
         "[entrada]\n"
@@ -45,7 +45,7 @@ int main(void)
     VERIFICAR(config.mostrar_menu == 1, "menu visível");
     VERIFICAR(config.quantidade == 2, "duas entradas");
     VERIFICAR(strcmp(config.entradas[0].rotulo,
-                     "BoLinux v0.1 Build 0.10.2026") == 0,
+                     "BoLinux v0.2 Build 0.11.2026") == 0,
               "rótulo da primeira entrada");
     VERIFICAR(config.entradas[0].desativada == 1, "primeira desativada");
     VERIFICAR(config.entradas[1].oculta == 1, "segunda oculta");
@@ -71,6 +71,31 @@ int main(void)
         printf("Configuração vazia:\n");
         VERIFICAR(vazia.quantidade == 1, "entrada de segurança");
         VERIFICAR(vazia.entrada_padrao == 0, "padrão válido");
+    }
+
+    {
+        entrada_menu entrada;
+        memset(&entrada, 0, sizeof entrada);
+        strcpy(entrada.linha,
+               "console=ttyS0 quiet root=/dev/sda ro init=/iniciar");
+
+        printf("Raiz por PARTUUID:\n");
+        configuracao_aplicar_raiz(
+            &entrada, "8c3efc1a-768b-6642-8d0c-89eb782f19f0");
+        VERIFICAR(strcmp(entrada.linha,
+                         "console=ttyS0 quiet "
+                         "root=PARTUUID=8c3efc1a-768b-6642-8d0c-89eb782f19f0"
+                         " ro init=/iniciar") == 0,
+                  "root trocado pelo PARTUUID da partição");
+
+        configuracao_aplicar_raiz(&entrada, "outro");
+        VERIFICAR(strstr(entrada.linha, "root=PARTUUID=8c3efc1a") != NULL,
+                  "PARTUUID já configurado é respeitado");
+
+        strcpy(entrada.linha, "root=/dev/sda ro");
+        configuracao_aplicar_raiz(&entrada, "");
+        VERIFICAR(strcmp(entrada.linha, "root=/dev/sda ro") == 0,
+                  "sem partição identificada nada muda");
     }
 
     printf(falhas == 0 ? "TODOS OS TESTES PASSARAM\n"

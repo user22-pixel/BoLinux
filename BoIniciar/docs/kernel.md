@@ -34,10 +34,14 @@ ro rootwait=15 ip=dhcp init=/iniciar
 ```
 
 No sistema instalado, `/inicio/boiniciar.conf` é ajustado pelo `boinstall`
-para `root=/dev/sda1` (a partição) e `rw` (raiz gravável).
+para `root=/dev/sdX2` (a segunda partição; a primeira é a ESP) e `rw`
+(raiz gravável). Em tempo de execução, o BoIniciar troca o `root=` por
+`root=PARTUUID=<partição onde achou o UltraFS>`, então o nome do disco não
+importa.
 
 ## Sem initramfs
 
 O BoLinux monta o UltraFS diretamente como raiz (`CONFIG_BLK_DEV_INITRD=n`).
-Nenhuma imagem initrd é carregada: o kernel encontra a raiz pelo nome do
-dispositivo e pelo tipo de sistema de arquivos.
+Nenhuma imagem initrd é carregada: o kernel encontra a raiz pelo
+`PARTUUID` (ou pelo nome do dispositivo, no modo ao vivo) e pelo tipo de
+sistema de arquivos.

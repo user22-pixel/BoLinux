@@ -1,7 +1,7 @@
 
 formato = 1
 repositorio = principal
-gerado = 2026-12-20T11:19:39Z
+gerado = 2026-12-20T23:02:24Z
 
 [pacote]
 nome = bolinux
@@ -38,6 +38,18 @@ caminho = bolinux-0.1-0.8.2026.bop
 
 [pacote]
 nome = bolinux-base
+versao = 0.2
+build = 0.11.2026
+arquitetura = x86_64
+descricao = Sistema base: init, carregador dinâmico, libc e identidade BoLinux
+data = 2026-12-20T23:02:24Z
+fornece = sistema-base
+tamanho = 2283058
+sha256 = c59b8c10103843c1f5b1c6c5f789b3292c9e826620019d4d4840dc4846645349
+caminho = bolinux-base-0.2-0.11.2026.bop
+
+[pacote]
+nome = bolinux-base
 versao = 0.1
 build = 0.10.2026
 arquitetura = x86_64
@@ -47,6 +59,21 @@ fornece = sistema-base
 tamanho = 2283058
 sha256 = e1740030c16e2b1cceb04f10fe0e24e5a40f27f8376090fbe0d96842867f93b1
 caminho = bolinux-base-0.1-0.10.2026.bop
+
+[pacote]
+nome = bolinux-boinstall
+versao = 0.2
+build = 0.11.2026
+arquitetura = x86_64
+descricao = Instalador boinstall e expansão do UltraFS
+data = 2026-12-20T23:02:24Z
+dependencia = bolinux-base
+dependencia = >=
+dependencia = 0.2
+fornece = instalador
+tamanho = 72094
+sha256 = 20f9ec95855a24eb8b11629ba61bea9a492e1f655ab536a789d3e5691dfedda6
+caminho = bolinux-boinstall-0.2-0.11.2026.bop
 
 [pacote]
 nome = bolinux-boinstall
@@ -65,6 +92,21 @@ caminho = bolinux-boinstall-0.1-0.10.2026.bop
 
 [pacote]
 nome = bolinux-bolsh
+versao = 0.2
+build = 0.11.2026
+arquitetura = x86_64
+descricao = Shell interativo bolsh
+data = 2026-12-20T23:02:24Z
+dependencia = bolinux-base
+dependencia = >=
+dependencia = 0.2
+fornece = shell
+tamanho = 46742
+sha256 = 3fa0f7dbd5a540fff8fd1978c41790fb381be8bf5e1cba93b4e6d3d50bfb38da
+caminho = bolinux-bolsh-0.2-0.11.2026.bop
+
+[pacote]
+nome = bolinux-bolsh
 versao = 0.1
 build = 0.10.2026
 arquitetura = x86_64
@@ -80,6 +122,18 @@ caminho = bolinux-bolsh-0.1-0.10.2026.bop
 
 [pacote]
 nome = bolinux-boot
+versao = 0.2
+build = 0.11.2026
+arquitetura = x86_64
+descricao = Bootloader BoIniciar (UEFI) e configuração do menu
+data = 2026-12-20T23:02:24Z
+fornece = bootloader
+tamanho = 73939
+sha256 = 64e1e42a10bd653105f9ca2f81aab069686156a071be62085dbddb2e29cc494e
+caminho = bolinux-boot-0.2-0.11.2026.bop
+
+[pacote]
+nome = bolinux-boot
 versao = 0.1
 build = 0.10.2026
 arquitetura = x86_64
@@ -92,6 +146,18 @@ caminho = bolinux-boot-0.1-0.10.2026.bop
 
 [pacote]
 nome = bolinux-nucleo
+versao = 0.2
+build = 0.11.2026
+arquitetura = x86_64
+descricao = Kernel Linux 7.3.9-BoLinux
+data = 2026-12-20T23:02:24Z
+fornece = kernel
+tamanho = 2778443
+sha256 = 37d78f099e3b9e83002aae37a6b9e3d0ee379c483f9b36b00a6a13cccbb33890
+caminho = bolinux-nucleo-0.2-0.11.2026.bop
+
+[pacote]
+nome = bolinux-nucleo
 versao = 0.1
 build = 0.10.2026
 arquitetura = x86_64
@@ -101,6 +167,22 @@ fornece = kernel
 tamanho = 2696523
 sha256 = 2d0f3ce103ac11112b0224e8247219e03ddda922211a961b74edbb3bac94e349
 caminho = bolinux-nucleo-0.1-0.10.2026.bop
+
+[pacote]
+nome = bolinux-rede
+versao = 0.2
+build = 0.11.2026
+arquitetura = x86_64
+descricao = Rede, HTTPS e pacotes .bop
+data = 2026-12-20T23:02:24Z
+dependencia = bolinux-base
+dependencia = >=
+dependencia = 0.2
+fornece = rede
+fornece = pacotes
+tamanho = 8858808
+sha256 = 0a01c8f75ef6b3c5c65f589082f47405ba3abaaa56ead6e31d5c84e35f42c1eb
+caminho = bolinux-rede-0.2-0.11.2026.bop
 
 [pacote]
 nome = bolinux-rede
@@ -117,6 +199,21 @@ fornece = pacotes
 tamanho = 8858808
 sha256 = 958c8f22a4acb52612b7f57322e390302c11d9c93ad1f4f82b4dc66036863e8c
 caminho = bolinux-rede-0.1-0.10.2026.bop
+
+[pacote]
+nome = bolinux-sergra
+versao = 0.2
+build = 0.11.2026
+arquitetura = x86_64
+descricao = Servidor gráfico sergra
+data = 2026-12-20T23:02:24Z
+dependencia = bolinux-bolsh
+dependencia = >=
+dependencia = 0.2
+fornece = grafico
+tamanho = 48047
+sha256 = 991648d3355021af9ed11d7f8ef738acc7b2ebb798966ffde21154e4a355ff17
+caminho = bolinux-sergra-0.2-0.11.2026.bop
 
 [pacote]
 nome = bolinux-sergra

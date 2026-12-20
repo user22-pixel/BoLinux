@@ -48,6 +48,16 @@ int disco_gravar_mbr(const char *caminho,
                      unsigned int inicio,
                      unsigned int setores);
 
+/* Grava a MBR com duas partições, sem código de boot:
+ *   1. ESP (FAT, tipo 0xEF) - onde o firmware UEFI carrega
+ *      /EFI/BOOT/BOOTX64.EFI;
+ *   2. Linux (UltraFS, tipo 0x83) - o sistema lido pelo BoIniciar. */
+int disco_gravar_mbr_esp(const char *caminho,
+                         unsigned int esp_inicio,
+                         unsigned int esp_setores,
+                         unsigned int sistema_inicio,
+                         unsigned int sistema_setores);
+
 /* Pede ao kernel que releia a tabela de partições. */
 int disco_reler(const char *caminho);
 
@@ -55,7 +65,17 @@ int disco_reler(const char *caminho);
 const char *disco_nome_base(const char *caminho);
 
 /* Verdadeiro quando a raiz do sistema está em uma partição (sistema
- * instalado no disco), e não no disco inteiro do BoLinux.img ao vivo. */
+ * instalado no disco), e não no disco inteiro. */
 int disco_raiz_eh_particao(void);
+
+/* Verdadeiro quando o sistema está rodando da imagem ao vivo
+ * (BoLinux.img): a imagem traz o marcador /inicio/ao-vivo, que o
+ * instalador remove do sistema copiado para o disco. */
+int disco_sistema_ao_vivo(void);
+
+/* Caminho de uma partição do disco (ex.: "/dis/sdb" + 2 -> "/dis/sdb2",
+ * "/dis/nvme0n1" + 1 -> "/dis/nvme0n1p1"). 0 em sucesso. */
+int disco_caminho_particao(const char *disco, int numero,
+                           char *saida, size_t tamanho);
 
 #endif /* BOLINUX_DISCO_H */

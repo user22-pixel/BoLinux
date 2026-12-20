@@ -51,11 +51,12 @@ Nenhuma etapa depende do SYSLINUX, de FAT ou de outro bootloader.
 
 ## Decisões
 
-- **Sem FAT:** o firmware precisa carregar o aplicativo EFI de algum modo
-  (no QEMU, pelo mecanismo `-kernel`/fw_cfg; em hardware real, pela ESP do
-  firmware ou embutido no firmware). A partir daí o BoIniciar fala
-  diretamente com o protocolo de bloco e interpreta o UltraFS - nenhum
-  sistema de arquivos convencional é usado para localizar o kernel.
+- **FAT só para o firmware:** o firmware carrega o aplicativo EFI de algum
+  modo (no QEMU, pelo mecanismo `-kernel`/fw_cfg; em hardware real, pela
+  ESP do firmware - o instalador grava `/EFI/BOOT/BOOTX64.EFI` - ou
+  embutido no firmware). A partir daí o BoIniciar fala diretamente com o
+  protocolo de bloco e interpreta o UltraFS - nenhum sistema de arquivos
+  convencional é usado para localizar o kernel.
 - **UltraFS como biblioteca:** reaproveita o núcleo portável do UltraFS em
   vez de duplicar o formato.
 - **Modo somente leitura:** o bootloader nunca grava no disco; a montagem

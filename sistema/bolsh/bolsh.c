@@ -415,12 +415,22 @@ static char *linha_ler(const char *prompt)
         /* Caractere comum: insere na posição do cursor. */
         if (linha_reservar(&linha, &capacidade, tamanho + 2) != 0)
             continue;
+        int no_fim = cursor == tamanho;
         memmove(linha + cursor + 1, linha + cursor,
                 (size_t)(tamanho - cursor) + 1);
         linha[cursor] = (char)c;
         tamanho++;
         cursor++;
-        linha_redesenhar(prompt, linha, cursor, &posicao_tela);
+        if (no_fim) {
+            /* Digitando no fim da linha, o eco simples basta: redesenhar a
+             * linha inteira a cada tecla pisca no vídeo de hardware real. */
+            printf("%c", c);
+            fflush(stdout);
+            if (((unsigned char)c & 0xC0) != 0x80)
+                posicao_tela++;
+        } else {
+            linha_redesenhar(prompt, linha, cursor, &posicao_tela);
+        }
     }
 
     printf("\n");

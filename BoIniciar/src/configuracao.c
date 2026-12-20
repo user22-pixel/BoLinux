@@ -8,7 +8,7 @@
  *   menu   = sim
  *
  *   [entrada]
- *   rotulo     = BoLinux v0.1 Build 0.10.2026
+ *   rotulo     = BoLinux v0.2 Build 0.11.2026
  *   desativada = sim
  *
  *   [entrada]
@@ -58,6 +58,51 @@ static int valor_booleano(const char *valor)
 {
     return strcmp(valor, "sim") == 0 || strcmp(valor, "1") == 0 ||
            strcmp(valor, "true") == 0 || strcmp(valor, "yes") == 0;
+}
+
+void configuracao_aplicar_raiz(entrada_menu *entrada, const char *raiz)
+{
+    char *posicao;
+    char *fim;
+    char novo[MENU_TAM_TEXTO * 2];
+    size_t antes, depois, n = 0;
+    size_t tamanho_raiz, tamanho_linha, restante;
+
+    if (raiz == NULL || raiz[0] == '\0')
+        return;
+
+    posicao = strstr(entrada->linha, "root=");
+    if (posicao == NULL)
+        return;
+
+    /* Já foi escolhido um PARTUUID: respeita a configuração explícita. */
+    if (strncmp(posicao + 5, "PARTUUID=", 9) == 0)
+        return;
+
+    fim = posicao + 5;
+    while (*fim != '\0' && *fim != ' ' && *fim != '\t')
+        fim++;
+
+    antes = (size_t)(posicao - entrada->linha);
+    depois = (size_t)(fim - entrada->linha);
+    tamanho_raiz = strlen(raiz);
+    tamanho_linha = strlen(entrada->linha);
+    restante = tamanho_linha - depois;
+
+    if (antes + 14 + tamanho_raiz + restante + 1 > sizeof novo)
+        return;
+
+    memcpy(novo + n, entrada->linha, antes);
+    n += antes;
+    memcpy(novo + n, "root=PARTUUID=", 14);
+    n += 14;
+    memcpy(novo + n, raiz, tamanho_raiz);
+    n += tamanho_raiz;
+    memcpy(novo + n, entrada->linha + depois, restante);
+    n += restante;
+    novo[n] = '\0';
+
+    strcpy(entrada->linha, novo);
 }
 
 int configuracao_analisar(configuracao_menu *config, const char *texto)

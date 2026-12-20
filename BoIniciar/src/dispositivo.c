@@ -10,6 +10,70 @@
 
 #define DESLOCAMENTO_BOOT_ANTIGO (16ULL * 1024 * 1024)
 
+/* Texto da assinatura da partição no formato aceito pelo kernel em
+ * root=PARTUUID=:
+ *   GPT: GUID no formato 8-4-4-4-12 (ex.: 8c3efc1a-768b-6642-8d0c-89eb782f19f0)
+ *   MBR: assinatura do disco e número da partição (ex.: 5f3a1b2c-02) */
+static void assinatura_particao(const EFI_HARDDRIVE_DEVICE_PATH *disco,
+                                char *saida, size_t tamanho)
+{
+    const UINT8 *s = disco->Assinatura;
+
+    if (disco->FormatoParticao == 2) {
+        unsigned int d1 = (unsigned)s[0] | (unsigned)s[1] << 8 |
+                          (unsigned)s[2] << 16 | (unsigned)s[3] << 24;
+        unsigned int d2 = (unsigned)s[4] | (unsigned)s[5] << 8;
+        unsigned int d3 = (unsigned)s[6] | (unsigned)s[7] << 8;
+
+        snprintf(saida, tamanho,
+                 "%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+                 d1, d2, d3, s[8], s[9],
+                 s[10], s[11], s[12], s[13], s[14], s[15]);
+    } else {
+        unsigned int assinatura = (unsigned)s[0] | (unsigned)s[1] << 8 |
+                                  (unsigned)s[2] << 16 | (unsigned)s[3] << 24;
+
+        snprintf(saida, tamanho, "%08x-%02x", assinatura,
+                 (unsigned)disco->NumeroParticao);
+    }
+}
+
+/* Lê o caminho de dispositivo do handle e, se ele representa uma partição,
+ * devolve o PARTUUID dela. Retorna 1 quando encontrou. */
+static int raiz_do_dispositivo(EFI_HANDLE handle, char *saida, size_t tamanho)
+{
+    EFI_DEVICE_PATH_PROTOCOL *caminho = NULL;
+    const UINT8 *no;
+
+    saida[0] = '\0';
+
+    if (!efi_sucesso(efi_obter_protocolo(handle, &efi_guid_device_path,
+                                        (void **)&caminho)) || caminho == NULL)
+        return 0;
+
+    no = (const UINT8 *)caminho;
+    for (;;) {
+        UINT16 comprimento = (UINT16)(no[2] | no[3] << 8);
+
+        if (no[0] == CAMINHO_DISPOSITIVO_FIM && no[1] == CAMINHO_FIM_SUBTIPO)
+            break;
+        if (comprimento < 4)
+            break;
+
+        if (no[0] == CAMINHO_DISPOSITIVO_MIDIA &&
+            no[1] == CAMINHO_MIDIA_DISCO_RIGIDO &&
+            comprimento >= TAMANHO_NO_DISCO_RIGIDO) {
+            assinatura_particao((const EFI_HARDDRIVE_DEVICE_PATH *)no,
+                                saida, tamanho);
+            return saida[0] != '\0';
+        }
+
+        no += comprimento;
+    }
+
+    return 0;
+}
+
 static int volume_util(ufs_leitor *leitor)
 {
     return ufs_existe(leitor, "/inicio/boiniciar.conf") ||
@@ -102,5 +166,6 @@ int dispositivo_procurar(dispositivo_boot *saida)
 
 achado:
     efi_liberar(handles);
+    raiz_do_dispositivo(saida->handle, saida->raiz, sizeof saida->raiz);
     return 0;
 }

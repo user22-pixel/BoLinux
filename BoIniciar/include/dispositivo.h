@@ -8,6 +8,9 @@ typedef struct {
     EFI_HANDLE            handle;
     EFI_BLOCK_IO_PROTOCOL *bloqueio;
     uint64_t              deslocamento;
+    /* PARTUUID da partição que contém o UltraFS (vazio quando o volume está
+     * no disco inteiro, sem tabela de partições). Usado em root=PARTUUID= */
+    char                  raiz[64];
     ufs_leitor            leitor;
 } dispositivo_boot;
 

@@ -376,6 +376,14 @@ static int ler_tecla_efi(tecla *saida)
 
     if (efi_st->ConIn == NULL)
         return 0;
+
+    /* Só lê quando o firmware avisa que há tecla: alguns firmwares reais
+     * bloqueiam dentro do ReadKeyStroke quando não há nada digitado. */
+    if (efi_st->ConIn->WaitForKey != NULL &&
+        !efi_sucesso(efi_st->BootServices->CheckEvent(
+            efi_st->ConIn->WaitForKey)))
+        return 0;
+
     if (!efi_sucesso(efi_st->ConIn->ReadKeyStroke(efi_st->ConIn, &t)))
         return 0;
 
@@ -462,13 +470,19 @@ int tela_ler_tecla(tecla *saida)
     if (ler_tecla_efi(saida))
         return 1;
 
-    while ((c = serial_ler_bruto()) >= 0) {
-        int achou = 0;
-        tecla t = TECLA_NENHUMA;
-        serial_processar((unsigned char)c, &t, &achou);
-        if (achou) {
-            *saida = t;
-            return 1;
+    /* Limite por chamada: mesmo com uma porta serial que sempre devolve
+     * dados, o laço termina (o menu nunca fica preso aqui). */
+    {
+        int limite = 16;
+
+        while (limite-- > 0 && (c = serial_ler_bruto()) >= 0) {
+            int achou = 0;
+            tecla t = TECLA_NENHUMA;
+            serial_processar((unsigned char)c, &t, &achou);
+            if (achou) {
+                *saida = t;
+                return 1;
+            }
         }
     }
     return 0;

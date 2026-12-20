@@ -58,10 +58,12 @@ static int escrever_tudo(int descritor, const unsigned char *dados, size_t total
     return 0;
 }
 
-/* Ajusta o boiniciar.conf do alvo: "root=/dev/sda" vira "root=/dev/sda1"
- * (a raiz instalada é a partição) e "ro" vira "rw" (a raiz instalada grava,
- * e a montagem em leitura e escrita permite a recuperação do journal). */
-static int ajustar_boiniciar(const char *caminho)
+/* Ajusta o boiniciar.conf do alvo: o root= passa a apontar para a segunda
+ * partição do disco de destino (o sistema instalado; a primeira é a ESP) e
+ * "ro" vira "rw" (a raiz instalada grava, e a montagem em leitura e escrita
+ * permite a recuperação do journal). Na inicialização, o BoIniciar troca o
+ * root= pelo PARTUUID da partição encontrada. */
+static int ajustar_boiniciar(const char *caminho, const char *disco)
 {
     int descritor = open(caminho, O_RDWR);
     if (descritor < 0) {
@@ -78,31 +80,38 @@ static int ajustar_boiniciar(const char *caminho)
     }
     conteudo[lidos] = '\0';
 
-    static const char marca[] = "root=/dev/sda";
-    char *posicao = strstr(conteudo, marca);
-
-    while (posicao != NULL) {
-        char seguinte = posicao[sizeof marca - 1];
-        if (seguinte == ' ' || seguinte == '\t' ||
-            seguinte == '\n' || seguinte == '\0')
-            break;
-        posicao = strstr(posicao + 1, marca);
-    }
-
+    char *posicao = strstr(conteudo, "root=");
     if (posicao == NULL) {
-        /* Nada a ajustar (por exemplo, já aponta para /dev/sda1). */
         close(descritor);
         return 0;
     }
 
-    size_t deslocamento = (size_t)(posicao - conteudo) + sizeof marca - 1;
     char novo[8193];
+    size_t total;
 
-    memcpy(novo, conteudo, deslocamento);
-    novo[deslocamento] = '1';
-    memcpy(novo + deslocamento + 1, conteudo + deslocamento,
-           (size_t)lidos - deslocamento);
-    novo[lidos + 1] = '\0';
+    /* Um root=PARTUUID= explícito é respeitado. */
+    if (strncmp(posicao + 5, "PARTUUID=", 9) != 0) {
+        char *fim = posicao + 5;
+        while (*fim != '\0' && *fim != ' ' && *fim != '\t' && *fim != '\n')
+            fim++;
+
+        const char *nome = disco_nome_base(disco);
+        size_t tamanho_nome = strlen(nome);
+        int termina_em_digito = tamanho_nome > 0 &&
+            nome[tamanho_nome - 1] >= '0' && nome[tamanho_nome - 1] <= '9';
+
+        /* Segunda partição do disco: a primeira é a ESP. */
+        char raiz[96];
+        snprintf(raiz, sizeof raiz, "root=/dev/%s%s2", nome,
+                 termina_em_digito ? "p" : "");
+
+        size_t antes = (size_t)(posicao - conteudo);
+        snprintf(novo, sizeof novo, "%.*s%s%s", (int)antes, conteudo, raiz, fim);
+        total = strlen(novo);
+    } else {
+        memcpy(novo, conteudo, (size_t)lidos + 1);
+        total = (size_t)lidos;
+    }
 
     /* Raiz instalada sobe em leitura e escrita. */
     {
@@ -113,8 +122,8 @@ static int ajustar_boiniciar(const char *caminho)
 
     int resultado = 0;
     if (lseek(descritor, 0, SEEK_SET) != 0 ||
-        escrever_tudo(descritor, (const unsigned char *)novo, (size_t)lidos + 1) != 0 ||
-        ftruncate(descritor, (off_t)lidos + 1) != 0 ||
+        escrever_tudo(descritor, (const unsigned char *)novo, total + 1) != 0 ||
+        ftruncate(descritor, (off_t)total + 1) != 0 ||
         fsync(descritor) != 0)
         resultado = -1;
 
@@ -122,6 +131,61 @@ static int ajustar_boiniciar(const char *caminho)
 
     if (resultado != 0)
         falha("não foi possível ajustar o boiniciar.conf instalado");
+    return resultado;
+}
+
+/* Copia a ESP do sistema em execução (primeira partição do disco de origem,
+ * FAT com /EFI/BOOT/BOOTX64.EFI) para a primeira partição do destino. */
+static int copiar_esp(const char *origem, const char *particao, unsigned int setores)
+{
+    int fonte = open(origem, O_RDONLY);
+    if (fonte < 0) {
+        falha("não foi possível abrir a ESP do sistema em execução");
+        return -1;
+    }
+
+    int alvo = open(particao, O_WRONLY);
+    if (alvo < 0) {
+        falha("não foi possível abrir a partição ESP");
+        close(fonte);
+        return -1;
+    }
+
+    unsigned char *buffer = malloc(TAMANHO_COPIA);
+    if (buffer == NULL) {
+        falha("memória insuficiente");
+        close(fonte);
+        close(alvo);
+        return -1;
+    }
+
+    unsigned long long total = (unsigned long long)setores * SETOR;
+    unsigned long long feito = 0;
+    int resultado = 0;
+
+    while (feito < total) {
+        size_t quero = total - feito < TAMANHO_COPIA
+                           ? (size_t)(total - feito)
+                           : TAMANHO_COPIA;
+
+        ssize_t lidos = read(fonte, buffer, quero);
+        if (lidos <= 0 || escrever_tudo(alvo, buffer, (size_t)lidos) != 0) {
+            falha("falha durante a cópia da ESP");
+            resultado = -1;
+            break;
+        }
+        feito += (unsigned long long)lidos;
+    }
+
+    free(buffer);
+
+    if (resultado == 0 && fsync(alvo) != 0) {
+        falha("não foi possível sincronizar a ESP");
+        resultado = -1;
+    }
+
+    close(fonte);
+    close(alvo);
     return resultado;
 }
 
@@ -151,8 +215,11 @@ static int expandir_sistema(const char *particao)
 int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo)
 {
     char dispositivo_vivo[64];
+    char particao_origem[64];
+    char esp_origem[64];
 
-    if (!disco_ativo(dispositivo_vivo, sizeof dispositivo_vivo)) {
+    if (!disco_ativo(dispositivo_vivo, sizeof dispositivo_vivo) ||
+        !disco_raiz(particao_origem, sizeof particao_origem)) {
         falha("não foi possível identificar o disco do sistema em execução");
         return -1;
     }
@@ -162,7 +229,13 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
         return -1;
     }
 
-    unsigned long long tamanho_fonte = disco_tamanho(dispositivo_vivo);
+    if (disco_caminho_particao(dispositivo_vivo, 1,
+                               esp_origem, sizeof esp_origem) != 0) {
+        falha("não foi possível identificar a ESP do sistema em execução");
+        return -1;
+    }
+
+    unsigned long long tamanho_fonte = disco_tamanho(particao_origem);
     unsigned long long tamanho_disco = disco_tamanho(configuracao->disco);
     unsigned long long tamanho_particao = (unsigned long long)configuracao->setores * SETOR;
 
@@ -181,15 +254,17 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
         tela_cabecalho("Instalar", "Instalando o BoLinux");
     }
 
-    printf("  Origem:  %s (%llu MiB)\n", dispositivo_vivo, tamanho_fonte / (1024 * 1024));
+    printf("  Origem:  %s (%llu MiB)\n", particao_origem, tamanho_fonte / (1024 * 1024));
     printf("  Destino: %s (%llu MiB)\n\n",
            configuracao->disco, tamanho_disco / (1024 * 1024));
 
     sync();
-    etapa("Gravando a tabela de partições (MBR)...");
-    if (disco_gravar_mbr(configuracao->disco,
-                         configuracao->inicio,
-                         configuracao->setores) != 0) {
+    etapa("Gravando a tabela de partições (MBR: ESP + sistema)...");
+    if (disco_gravar_mbr_esp(configuracao->disco,
+                             configuracao->esp_inicio,
+                             configuracao->esp_setores,
+                             configuracao->inicio,
+                             configuracao->setores) != 0) {
         falha("não foi possível gravar a MBR");
         return -1;
     }
@@ -200,24 +275,30 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
         return -1;
     }
 
+    char esp[64];
     char particao[64];
-    snprintf(particao, sizeof particao, "%s1", configuracao->disco);
+    snprintf(esp, sizeof esp, "%s1", configuracao->disco);
+    snprintf(particao, sizeof particao, "%s2", configuracao->disco);
 
     struct stat info;
     int apareceu = 0;
     for (int tentativa = 0; tentativa < 20 && !apareceu; tentativa++) {
-        if (stat(particao, &info) == 0)
+        if (stat(esp, &info) == 0 && stat(particao, &info) == 0)
             apareceu = 1;
         else
             usleep(100000);
     }
     if (!apareceu) {
-        falha("a nova partição não apareceu em /dis");
+        falha("as novas partições não apareceram em /dis");
         return -1;
     }
 
+    etapa("Gravando a ESP (bootloader UEFI)...");
+    if (copiar_esp(esp_origem, esp, configuracao->esp_setores) != 0)
+        return -1;
+
     etapa("Copiando o sistema para o disco...");
-    int fonte = open(dispositivo_vivo, O_RDONLY);
+    int fonte = open(particao_origem, O_RDONLY);
     int alvo = open(particao, O_WRONLY);
     if (fonte < 0 || alvo < 0) {
         falha("não foi possível abrir os dispositivos");
@@ -288,7 +369,12 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
         return -1;
     }
 
-    resultado = ajustar_boiniciar(PONTO_MONTAGEM "/inicio/boiniciar.conf");
+    /* O sistema instalado no disco não é "ao vivo": o marcador da imagem
+     * não deve ir para o destino. */
+    unlink(PONTO_MONTAGEM "/inicio/ao-vivo");
+
+    resultado = ajustar_boiniciar(PONTO_MONTAGEM "/inicio/boiniciar.conf",
+                                 configuracao->disco);
 
     if (umount(PONTO_MONTAGEM) != 0) {
         falha("não foi possível desmontar a partição instalada");

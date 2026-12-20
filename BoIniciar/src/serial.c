@@ -26,6 +26,16 @@ static int serial_pronta;
 
 void serial_iniciar(void)
 {
+    /* Detecção: o registro de teste (scratch, offset 7) só existe quando há
+     * um UART de verdade. Sem ele, o barramento devolve 0xFF e a leitura
+     * pareceria sempre "com dados" - o menu ficaria preso em máquina real
+     * sem porta serial. */
+    escrever_porta(PORTA_COM1 + 7, 0xAA);
+    if (ler_porta(PORTA_COM1 + 7) != 0xAA) {
+        serial_pronta = 0;
+        return;
+    }
+
     escrever_porta(PORTA_COM1 + 1, 0x00); /* desabilita interrupções */
     escrever_porta(PORTA_COM1 + 3, 0x80); /* DLAB ligado */
     escrever_porta(PORTA_COM1 + 0, 0x01); /* divisor 1: 115200 bps */

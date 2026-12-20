@@ -28,7 +28,7 @@ padrao = 1                # índice da entrada iniciada na contagem
 menu = sim                # nao = inicia a entrada padrão direto
 
 [entrada]                 # uma seção por entrada
-rotulo = BoLinux v0.1 Build 0.10.2026
+rotulo = BoLinux v0.2 Build 0.11.2026
 desativada = sim          # aparece, mas não pode ser iniciada
 
 [entrada]
@@ -37,6 +37,10 @@ kernel = /inicio/vmlinuz
 linha = console=tty0 console=ttyS0,115200 quiet root=/dev/sda \
         rootfstype=ultrafs ro rootwait=15 ip=dhcp init=/iniciar
 ```
+
+Quando o UltraFS está numa partição, o `root=` da linha é substituído por
+`root=PARTUUID=<partição>` em tempo de execução (um `root=PARTUUID=` já
+escrito no arquivo é respeitado).
 
 Chaves aceitas: `titulo`, `tempo`, `padrao`, `menu` (globais) e `rotulo`,
 `kernel`, `linha`, `oculta`, `desativada` (por entrada). Valores booleanos:

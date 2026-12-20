@@ -284,7 +284,7 @@ static void preparar_sistemas_de_arquivos(void)
     mover_devtmpfs();
     montar("proc", "/info", "proc");
 
-    if (disco_raiz_eh_particao()) {
+    if (!disco_sistema_ao_vivo()) {
         /* Sistema instalado: a raiz é uma partição e as alterações são
          * gravadas nela. O BoIniciar inicia a raiz somente leitura. */
         if (mount(NULL, "/", NULL, MS_REMOUNT, NULL) != 0)

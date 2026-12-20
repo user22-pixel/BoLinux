@@ -34,7 +34,7 @@ ULTRAFS_SRC := $(filter-out ../UltraFS/src/ufs_fsck.c \
 
 FONTES := src/principal.c src/efi_util.c src/libc.c src/tela.c src/menu.c \
           src/configuracao.c src/dispositivo.c src/ufs_leitor.c \
-          src/carregador.c src/serial.c src/fonte.c
+          src/carregador.c src/serial.c src/fonte.c src/log.c
 
 OBJETOS := $(patsubst src/%.c,$(OBJ)/%.o,$(FONTES)) \
            $(patsubst ../UltraFS/src/%.c,$(OBJ)/ufs/%.o,$(ULTRAFS_SRC))

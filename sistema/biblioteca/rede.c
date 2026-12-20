@@ -58,12 +58,37 @@ int rede_ip_local(char *saida, size_t tamanho)
     return resultado;
 }
 
-/* Lê o servidor de nomes de /configuracoes/rede ("servidor-nomes = ..."). */
+/* Servidor de nomes, na ordem: o entregue pelo DHCP (o kernel o grava em
+ * /info/net/pnp), o de /configuracoes/rede ("servidor-nomes = ...") e o
+ * padrão do QEMU. */
 static void servidor_de_nomes(char *saida, size_t tamanho)
 {
     snprintf(saida, tamanho, "%s", SERVIDOR_NOMES_PADRAO);
 
-    FILE *arquivo = fopen(CONFIGURACAO_REDE, "r");
+    /* DHCP: em hardware real o DNS é o do roteador, não o 10.0.2.3 do QEMU. */
+    FILE *arquivo = fopen("/info/net/pnp", "r");
+    if (arquivo != NULL) {
+        char linha[256];
+
+        while (fgets(linha, sizeof linha, arquivo) != NULL) {
+            if (strncmp(linha, "nameserver ", 11) != 0)
+                continue;
+
+            char *valor = linha + 11;
+            char *fim = valor + strlen(valor);
+            while (fim > valor && (fim[-1] == '\n' || fim[-1] == '\r' ||
+                                   fim[-1] == ' '))
+                *--fim = '\0';
+            if (*valor != '\0') {
+                snprintf(saida, tamanho, "%s", valor);
+                fclose(arquivo);
+                return;
+            }
+        }
+        fclose(arquivo);
+    }
+
+    arquivo = fopen(CONFIGURACAO_REDE, "r");
     if (arquivo == NULL)
         return;
 

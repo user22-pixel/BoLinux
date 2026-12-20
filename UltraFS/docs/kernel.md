@@ -39,7 +39,8 @@ O kernel monta a raiz pela linha de comando definida no
 root=/dev/sda rootfstype=ultrafs ro ...
 ```
 
-No sistema instalado o `boinstall` troca para `root=/dev/sda1` e `rw`.
+No sistema instalado o `boinstall` troca para `root=/dev/sdX2` e `rw`; no
+boot, o BoIniciar troca o `root=` pelo `PARTUUID` da partição encontrada.
 
 ## O que o driver implementa no VFS
 

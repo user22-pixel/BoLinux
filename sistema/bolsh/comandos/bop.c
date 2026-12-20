@@ -439,12 +439,20 @@ static int listar(void)
     for (int i = 0; i < coleta.total; i++) {
         const Item *item = &coleta.itens[i];
 
-        /* Só o essencial na linha: número, nome, versão e descrição.
-         * Arquitetura e data aparecem na confirmação do "bop instalar". */
-        char cabecalho[64];
+        /* Só o essencial na linha: número, nome, versão, build e descrição.
+         * A build identifica o pacote gerado (ex.: 0.11.2026); arquitetura e
+         * data aparecem na confirmação do "bop instalar". */
+        char build[24];
+        if (item->pacote.build[0] != '\0')
+            snprintf(build, sizeof build, "build %s", item->pacote.build);
+        else
+            snprintf(build, sizeof build, "build ?");
+
+        char cabecalho[96];
         int escrito = snprintf(cabecalho, sizeof cabecalho,
-                               "  %3d. %-16.16s %-8.8s ",
-                               i + 1, item->pacote.nome, item->pacote.versao);
+                               "  %3d. %-16.16s %-8.8s %-16.16s ",
+                               i + 1, item->pacote.nome, item->pacote.versao,
+                               build);
         size_t ocupado = escrito > 0 ? (size_t)escrito : 0;
 
         printf("%s", cabecalho);
