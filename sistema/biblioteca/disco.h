@@ -43,7 +43,7 @@ int disco_ler_particoes(const char *caminho, Particao *particoes, int maximo);
 /* Verifica se o disco (ou alguma partição dele) está montado. */
 int disco_montado(const char *caminho);
 
-/* Grava a MBR com uma partição ativa (FAT16 LBA) e o código de boot. */
+/* Grava a MBR com uma partição Linux (UltraFS), sem código de boot. */
 int disco_gravar_mbr(const char *caminho,
                      unsigned int inicio,
                      unsigned int setores);

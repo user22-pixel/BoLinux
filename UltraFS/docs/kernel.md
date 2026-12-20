@@ -19,8 +19,9 @@ O script:
    `obj-$(CONFIG_ULTRAFS_FS) += ultrafs/` em `fs/Makefile` (idempotente).
 
 O kernel é configurado com `CONFIG_ULTRAFS_FS=y` pelo fragmento
-`kernel/bolinux.fragmento` (o mesmo arquivo também mantém `CONFIG_VFAT_FS`:
-o FAT continua sendo usado apenas na área de boot lida pelo SYSLINUX).
+`kernel/bolinux.fragmento`. Nenhum sistema de arquivos convencional é
+necessário no BoLinux: o bootloader BoIniciar também lê o UltraFS
+diretamente.
 
 ## Montagem
 
@@ -29,13 +30,13 @@ mount -t ultrafs -o offset=<bytes> /dev/sda2 /mnt
 ```
 
 `offset` (múltiplo de 4096) indica onde o volume começa dentro do
-dispositivo; é assim que o BoLinux convive com a área FAT de boot na mesma
-unidade, sem tabela de partições na imagem ao vivo.
+dispositivo, quando o UltraFS não está no início dele.
 
-O kernel monta a raiz pelo `syslinux.cfg`:
+O kernel monta a raiz pela linha de comando definida no
+`/inicio/boiniciar.conf`:
 
 ```
-root=/dev/sda rootfstype=ultrafs rootflags=offset=16777216 ro ...
+root=/dev/sda rootfstype=ultrafs ro ...
 ```
 
 No sistema instalado o `boinstall` troca para `root=/dev/sda1` e `rw`.

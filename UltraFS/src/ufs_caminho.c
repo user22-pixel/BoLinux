@@ -452,10 +452,30 @@ int ufs_renomear_em(ultrafs_volume *volume, uint64_t ino_pai_origem,
         uint64_t existente;
         int existe = ufs_diretorio_procurar(volume, ino_pai_destino,
                                             nome_destino, &existente, NULL);
-        if (existe == UFS_OK)
-            resultado = UFS_ERRO_EXISTE;
-        else if (existe != UFS_ERRO_NAO_ACHADO)
+        if (existe == UFS_OK) {
+            /* Renomear por cima de um arquivo é permitido (como no POSIX):
+             * o nome antigo do destino é removido e o inode liberado. */
+            ultrafs_inode destino;
+            resultado = ufs_inode_ler(volume, existente, &destino);
+            if (resultado == UFS_OK &&
+                ((ufs_le32(destino.modo) & UFS_S_IFMT) == UFS_S_IFDIR ||
+                 (ufs_le32(inode.modo) & UFS_S_IFMT) == UFS_S_IFDIR))
+                resultado = UFS_ERRO_INVALIDO; /* diretórios: sem troca */
+            if (resultado == UFS_OK)
+                resultado = ufs_diretorio_remover(volume, ino_pai_destino,
+                                                  nome_destino, NULL);
+            if (resultado == UFS_OK) {
+                if (ufs_le32(destino.ligacoes) <= 1) {
+                    resultado = ufs_inode_liberar(volume, existente);
+                } else {
+                    destino.ligacoes = ufs_le32(ufs_le32(destino.ligacoes) - 1);
+                    destino.ctime = ufs_le64(ufs_tempo_atual());
+                    resultado = ufs_inode_gravar(volume, &destino);
+                }
+            }
+        } else if (existe != UFS_ERRO_NAO_ACHADO) {
             resultado = existe;
+        }
     }
     if (resultado == UFS_OK)
         resultado = ufs_diretorio_remover(volume, ino_pai_origem, nome_origem,

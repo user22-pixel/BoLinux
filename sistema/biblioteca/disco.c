@@ -24,9 +24,6 @@
 
 #include "disco.h"
 
-/* Gerado pelo compilar.sh a partir do mbr.bin do SYSLINUX. */
-#include "mbr_bin.h"
-
 #define SETOR 512
 
 const char *disco_nome_base(const char *caminho)
@@ -338,14 +335,13 @@ int disco_gravar_mbr(const char *caminho, unsigned int inicio, unsigned int seto
 
     memset(mbr, 0, sizeof mbr);
 
-    /* Código de boot do SYSLINUX (440 bytes) + tabela de partições. */
-    size_t codigo = mbr_bin_len < 440 ? mbr_bin_len : 440;
-    memcpy(mbr, mbr_bin, codigo);
-
+    /* Sem código de boot: a inicialização é feita pelo BoIniciar (UEFI),
+     * que não usa a MBR. A tabela de partições continua necessária para o
+     * kernel expor a raiz instalada como /dev/sda1. */
     unsigned char *entrada = mbr + 446;
-    entrada[0] = 0x80; /* ativa */
+    entrada[0] = 0x00; /* não ativa: não há cadeia de boot na MBR */
     preencher_chs(inicio, entrada + 1);
-    entrada[4] = 0x0E; /* FAT16 LBA */
+    entrada[4] = 0x83; /* Linux (UltraFS) */
     preencher_chs(inicio + setores - 1, entrada + 5);
     ler_uint32(entrada + 8, inicio);
     ler_uint32(entrada + 12, setores);

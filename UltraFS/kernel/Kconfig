@@ -4,6 +4,8 @@
 config ULTRAFS_FS
 	bool "UltraFS (BoLinux)"
 	depends on BLOCK
+	select BUFFER_HEAD
+	select LEGACY_DIRECT_IO
 	help
 	  Sistema de arquivos nativo do BoLinux, com journal próprio,
 	  CRC32C por bloco de metadados, extensões para alocação dinâmica

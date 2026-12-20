@@ -45,6 +45,17 @@ CONFIG_BLK_DEV_INITRD=n
 CONFIG_BINFMT_ELF=y
 CONFIG_BINFMT_SCRIPT=y
 
+# Inicialização por UEFI (BoIniciar): o kernel é carregado como imagem EFI
+# (stub embutido no bzImage) e usa os serviços de tempo de execução da UEFI.
+CONFIG_EFI=y
+CONFIG_EFI_STUB=y
+# Console de vídeo pelo framebuffer da UEFI (GOP), já que não existe modo
+# texto VGA no firmware UEFI.
+CONFIG_FB=y
+CONFIG_FB_EFI=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_FONT_8x16=y
+
 # Disco rígido do QEMU (IDE) e raiz UltraFS
 CONFIG_BLOCK=y
 CONFIG_ATA=y
@@ -53,11 +64,9 @@ CONFIG_ATA_PIIX=y
 CONFIG_SATA_AHCI=y
 CONFIG_SCSI=y
 CONFIG_BLK_DEV_SD=y
-# FAT continua necessário só para a área de boot lida pelo SYSLINUX.
-CONFIG_VFAT_FS=y
-CONFIG_NLS=y
-CONFIG_NLS_CODEPAGE_437=y
-CONFIG_NLS_ISO8859_1=y
+# Nenhum sistema de arquivos convencional: nem o bootloader nem o sistema
+# dependem de FAT.
+CONFIG_VFAT_FS=n
 
 # Armazenamento e teclado USB (boot de pendrive em máquinas reais)
 CONFIG_USB=y

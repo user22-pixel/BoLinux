@@ -1,0 +1,22 @@
+formato = 1
+
+[pacote]
+nome = bolinux-bolsh
+versao = 0.1
+build = 0.10.2026
+arquitetura = x86_64
+descricao = Shell interativo bolsh
+data = 2026-12-20T11:19:38Z
+fornece = shell
+dependencia = bolinux-base
+dependencia = >=
+dependencia = 0.1
+
+[arquivo]
+caminho = programas/bolsh
+modo = 0755
+
+[arquivo]
+caminho = bib/libbolsh.bib
+modo = 0755
+

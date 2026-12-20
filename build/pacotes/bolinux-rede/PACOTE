@@ -1,0 +1,51 @@
+formato = 1
+
+[pacote]
+nome = bolinux-rede
+versao = 0.1
+build = 0.10.2026
+arquitetura = x86_64
+descricao = Rede, HTTPS e pacotes .bop
+data = 2026-12-20T11:19:38Z
+fornece = rede
+fornece = pacotes
+dependencia = bolinux-base
+dependencia = >=
+dependencia = 0.1
+
+[arquivo]
+caminho = bib/librede.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libpacote.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libssl.so.3
+modo = 0644
+
+[arquivo]
+caminho = bib/libcrypto.so.3
+modo = 0644
+
+[arquivo]
+caminho = bib/libz.so.1
+modo = 0644
+
+[arquivo]
+caminho = bib/libzstd.so.1
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/catalogo.bop
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/principal.publica.pem
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/ca-certificados.pem
+modo = 0644
+

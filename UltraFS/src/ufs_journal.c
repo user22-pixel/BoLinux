@@ -25,11 +25,13 @@ typedef struct {
 
 static uint32_t ufs_crc_journal(const void *bloco)
 {
-    uint8_t copia[ULTRAFS_BLOCO];
+    const uint8_t *dados = bloco;
+    uint32_t zero = 0;
+    /* O campo crc (4 bytes após a assinatura) conta como zero. */
+    uint32_t crc = ufs_crc32c(0, dados, 4);
 
-    memcpy(copia, bloco, ULTRAFS_BLOCO);
-    memset(copia + 4, 0, 4); /* o campo crc fica logo após a assinatura */
-    return ufs_crc32c(0, copia, ULTRAFS_BLOCO);
+    crc = ufs_crc32c(crc, &zero, 4);
+    return ufs_crc32c(crc, dados + 8, ULTRAFS_BLOCO - 8);
 }
 
 /* Lê o cabeçalho em "posicao" e valida; devolve a transação encontrada. */

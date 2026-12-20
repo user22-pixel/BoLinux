@@ -1,8 +1,8 @@
 /* BoLinux - boinstall: instalação do sistema no disco.
  *
- * Etapas: grava a MBR com uma partição ativa, clona o disco do sistema ao
+ * Etapas: grava a MBR com uma partição Linux, clona o disco do sistema ao
  * vivo (BoLinux.img, montado somente leitura em /imagem) para a partição,
- * ajusta a configuração do SYSLINUX instalado (root=/dev/sda1, raiz em
+ * ajusta a configuração do BoIniciar instalado (root=/dev/sda1, raiz em
  * leitura e escrita), expande o UltraFS até o fim da partição e sincroniza
  * os dados. O que o usuário alterou na RAM não é copiado: o disco recebe o
  * sistema padrão da imagem.
@@ -18,16 +18,6 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-
-/* Deslocamento do UltraFS dentro da imagem, gerado por compilar.sh. */
-#if defined(__has_include)
-#if __has_include("deslocamento.h")
-#include "deslocamento.h"
-#endif
-#endif
-#ifndef BOLINUX_DESLOCAMENTO_IMAGEM
-#define BOLINUX_DESLOCAMENTO_IMAGEM (16ULL * 1024 * 1024)
-#endif
 
 #include "disco.h"
 #include "instalar.h"
@@ -68,14 +58,14 @@ static int escrever_tudo(int descritor, const unsigned char *dados, size_t total
     return 0;
 }
 
-/* Ajusta o syslinux.cfg do alvo: "root=/dev/sda" vira "root=/dev/sda1"
+/* Ajusta o boiniciar.conf do alvo: "root=/dev/sda" vira "root=/dev/sda1"
  * (a raiz instalada é a partição) e "ro" vira "rw" (a raiz instalada grava,
  * e a montagem em leitura e escrita permite a recuperação do journal). */
-static int ajustar_syslinux(const char *caminho)
+static int ajustar_boiniciar(const char *caminho)
 {
     int descritor = open(caminho, O_RDWR);
     if (descritor < 0) {
-        falha("não foi possível abrir o syslinux.cfg instalado");
+        falha("não foi possível abrir o boiniciar.conf instalado");
         return -1;
     }
 
@@ -83,7 +73,7 @@ static int ajustar_syslinux(const char *caminho)
     ssize_t lidos = read(descritor, conteudo, sizeof conteudo - 2);
     if (lidos <= 0) {
         close(descritor);
-        falha("não foi possível ler o syslinux.cfg instalado");
+        falha("não foi possível ler o boiniciar.conf instalado");
         return -1;
     }
     conteudo[lidos] = '\0';
@@ -131,7 +121,7 @@ static int ajustar_syslinux(const char *caminho)
     close(descritor);
 
     if (resultado != 0)
-        falha("não foi possível ajustar o syslinux.cfg instalado");
+        falha("não foi possível ajustar o boiniciar.conf instalado");
     return resultado;
 }
 
@@ -139,17 +129,13 @@ static int ajustar_syslinux(const char *caminho)
  * instalado até o tamanho real da partição. */
 static int expandir_sistema(const char *particao)
 {
-    char deslocamento[32];
     pid_t pid;
     int estado;
-
-    snprintf(deslocamento, sizeof deslocamento, "%llu",
-             (unsigned long long)BOLINUX_DESLOCAMENTO_IMAGEM);
 
     pid = fork();
     if (pid == 0) {
         execl("/programas/ultrafs-expandir", "ultrafs-expandir",
-              "--deslocamento", deslocamento, particao, (char *)NULL);
+              particao, (char *)NULL);
         _exit(127);
     }
 
@@ -285,21 +271,6 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
         resultado = -1;
     }
 
-    /* O setor 0 da partição é uma VBR FAT: o campo "setores ocultos" do BPB
-     * precisa apontar para o início real da partição no disco. */
-    if (resultado == 0) {
-        unsigned char oculto[4] = {
-            (unsigned char)(configuracao->inicio & 0xFF),
-            (unsigned char)((configuracao->inicio >> 8) & 0xFF),
-            (unsigned char)((configuracao->inicio >> 16) & 0xFF),
-            (unsigned char)((configuracao->inicio >> 24) & 0xFF),
-        };
-        if (pwrite(alvo, oculto, 4, 0x1C) != 4) {
-            falha("não foi possível ajustar a VBR da partição");
-            resultado = -1;
-        }
-    }
-
     close(fonte);
     close(alvo);
 
@@ -309,7 +280,7 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
     etapa("Ajustando a inicialização do sistema instalado...");
     mkdir(PONTO_MONTAGEM, 0755);
 
-    if (mount(particao, PONTO_MONTAGEM, "vfat", 0, NULL) != 0) {
+    if (mount(particao, PONTO_MONTAGEM, "ultrafs", 0, NULL) != 0) {
         char mensagem[256];
         snprintf(mensagem, sizeof mensagem,
                  "não foi possível montar a partição instalada: %s", strerror(errno));
@@ -317,7 +288,7 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
         return -1;
     }
 
-    resultado = ajustar_syslinux(PONTO_MONTAGEM "/syslinux/syslinux.cfg");
+    resultado = ajustar_boiniciar(PONTO_MONTAGEM "/inicio/boiniciar.conf");
 
     if (umount(PONTO_MONTAGEM) != 0) {
         falha("não foi possível desmontar a partição instalada");

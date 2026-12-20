@@ -31,17 +31,22 @@ static int ufs_bitmap_sincronizar_bloco(ultrafs_volume *volume, uint64_t indice)
 {
     uint64_t indice_bloco = indice / UFS_BITS_POR_BLOCO;
     uint64_t bloco_disco;
-    uint8_t bloco[ULTRAFS_BLOCO];
+    uint8_t *bloco;
     size_t deslocamento;
     size_t copiar;
+    int resultado;
 
     if (volume->transacao_atual == NULL)
         return UFS_OK; /* modo direto: quem chamou grava o bitmap no fim */
 
+    bloco = ufs_temporario_alocar(volume);
+    if (bloco == NULL)
+        return UFS_ERRO_NOMEM;
+
     bloco_disco = ufs_le64(volume->sb.bloco_bitmap) + indice_bloco;
     deslocamento = (size_t)(indice_bloco * ULTRAFS_BLOCO);
 
-    memset(bloco, 0, sizeof bloco);
+    memset(bloco, 0, ULTRAFS_BLOCO);
     if (deslocamento < volume->bitmap_bytes) {
         copiar = volume->bitmap_bytes - deslocamento;
         if (copiar > ULTRAFS_BLOCO)
@@ -49,7 +54,9 @@ static int ufs_bitmap_sincronizar_bloco(ultrafs_volume *volume, uint64_t indice)
         memcpy(bloco, volume->bitmap + deslocamento, copiar);
     }
 
-    return ufs_bloco_escrever(volume, bloco_disco, bloco);
+    resultado = ufs_bloco_escrever(volume, bloco_disco, bloco);
+    ufs_temporario_liberar(volume, bloco);
+    return resultado;
 }
 
 /* Marca um bloco como usado/livre, mantendo memória, contador e journal. */
@@ -85,18 +92,27 @@ int ufs_bitmap_carregar(ultrafs_volume *volume)
     memset(volume->bitmap, 0, bytes);
     volume->bitmap_bytes = bytes;
 
-    for (i = 0; i < quantidade; i++) {
-        uint8_t bloco[ULTRAFS_BLOCO];
-        size_t deslocamento = (size_t)(i * ULTRAFS_BLOCO);
-        size_t copiar = bytes - deslocamento;
+    {
+        uint8_t *bloco = ufs_temporario_alocar(volume);
+        if (bloco == NULL)
+            return UFS_ERRO_NOMEM;
 
-        resultado = ufs_host_ler(&volume->host, inicio + i, bloco);
+        for (i = 0; i < quantidade; i++) {
+            size_t deslocamento = (size_t)(i * ULTRAFS_BLOCO);
+            size_t copiar = bytes - deslocamento;
+
+            resultado = ufs_host_ler(&volume->host, inicio + i, bloco);
+            if (resultado != UFS_OK)
+                break;
+
+            if (copiar > ULTRAFS_BLOCO)
+                copiar = ULTRAFS_BLOCO;
+            memcpy(volume->bitmap + deslocamento, bloco, copiar);
+        }
+
+        ufs_temporario_liberar(volume, bloco);
         if (resultado != UFS_OK)
             return resultado;
-
-        if (copiar > ULTRAFS_BLOCO)
-            copiar = ULTRAFS_BLOCO;
-        memcpy(volume->bitmap + deslocamento, bloco, copiar);
     }
 
     /* Bits além do fim do volume são sempre "usados". */
@@ -121,19 +137,28 @@ int ufs_bitmap_gravar(ultrafs_volume *volume, uint64_t *bloco_bitmap,
     if (blocos_bitmap)
         quantidade = *blocos_bitmap;
 
-    for (i = 0; i < quantidade; i++) {
-        uint8_t bloco[ULTRAFS_BLOCO];
-        size_t deslocamento = (size_t)(i * ULTRAFS_BLOCO);
-        size_t copiar = volume->bitmap_bytes - deslocamento;
+    {
+        uint8_t *bloco = ufs_temporario_alocar(volume);
+        if (bloco == NULL)
+            return UFS_ERRO_NOMEM;
 
-        memset(bloco, 0, sizeof bloco);
-        if (deslocamento < volume->bitmap_bytes) {
-            if (copiar > ULTRAFS_BLOCO)
-                copiar = ULTRAFS_BLOCO;
-            memcpy(bloco, volume->bitmap + deslocamento, copiar);
+        for (i = 0; i < quantidade; i++) {
+            size_t deslocamento = (size_t)(i * ULTRAFS_BLOCO);
+            size_t copiar = volume->bitmap_bytes - deslocamento;
+
+            memset(bloco, 0, ULTRAFS_BLOCO);
+            if (deslocamento < volume->bitmap_bytes) {
+                if (copiar > ULTRAFS_BLOCO)
+                    copiar = ULTRAFS_BLOCO;
+                memcpy(bloco, volume->bitmap + deslocamento, copiar);
+            }
+
+            resultado = ufs_bloco_escrever(volume, inicio + i, bloco);
+            if (resultado != UFS_OK)
+                break;
         }
 
-        resultado = ufs_bloco_escrever(volume, inicio + i, bloco);
+        ufs_temporario_liberar(volume, bloco);
         if (resultado != UFS_OK)
             return resultado;
     }

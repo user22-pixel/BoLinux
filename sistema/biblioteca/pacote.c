@@ -380,16 +380,23 @@ int pacote_manifesto(const char *caminho, char **manifesto, size_t *tamanho)
 }
 
 /* ------------------------------- Extração ------------------------------- */
-int pacote_extrair(const char *caminho, const char *destino)
+int pacote_extrair(const char *caminho, const char *destino,
+                   char *erro, size_t tamanho_erro)
 {
     size_t total = 0;
     unsigned char *conteudo = (unsigned char *)ler_arquivo(caminho, &total);
 
-    if (conteudo == NULL)
+    if (erro != NULL && tamanho_erro > 0)
+        erro[0] = '\0';
+
+    if (conteudo == NULL) {
+        if (erro) snprintf(erro, tamanho_erro, "não foi possível ler %s", caminho);
         return -1;
+    }
 
     if (total < PACOTE_MAGIA_TAMANHO + 4 ||
         memcmp(conteudo, PACOTE_MAGIA, PACOTE_MAGIA_TAMANHO) != 0) {
+        if (erro) snprintf(erro, tamanho_erro, "%s não é um pacote BoLinux válido", caminho);
         free(conteudo);
         return -1;
     }
@@ -398,6 +405,7 @@ int pacote_extrair(const char *caminho, const char *destino)
     size_t inicio_corpo = PACOTE_MAGIA_TAMANHO + 4 + tamanho_manifesto;
 
     if (tamanho_manifesto == 0 || inicio_corpo > total) {
+        if (erro) snprintf(erro, tamanho_erro, "manifesto truncado em %s", caminho);
         free(conteudo);
         return -1;
     }
@@ -407,6 +415,7 @@ int pacote_extrair(const char *caminho, const char *destino)
 
     if (analisar_manifesto((const char *)conteudo + PACOTE_MAGIA_TAMANHO + 4,
                            tamanho_manifesto, entradas, &total_entradas) != 0) {
+        if (erro) snprintf(erro, tamanho_erro, "manifesto inválido em %s", caminho);
         free(conteudo);
         return -1;
     }
@@ -419,11 +428,15 @@ int pacote_extrair(const char *caminho, const char *destino)
 
         if (entrada->caminho[0] == '\0' || entrada->caminho[0] == '/' ||
             strstr(entrada->caminho, "..") != NULL) {
+            if (erro) snprintf(erro, tamanho_erro, "caminho inválido: %s",
+                               entrada->caminho[0] ? entrada->caminho : "(vazio)");
             resultado = -1;
             break;
         }
 
         if (entrada->tamanho > total - deslocamento) {
+            if (erro) snprintf(erro, tamanho_erro, "conteúdo truncado em %s",
+                               entrada->caminho);
             resultado = -1;
             break;
         }
@@ -434,6 +447,8 @@ int pacote_extrair(const char *caminho, const char *destino)
         pacote_sha256_hex(hash, hex);
 
         if (entrada->sha256[0] != '\0' && strcmp(hex, entrada->sha256) != 0) {
+            if (erro) snprintf(erro, tamanho_erro, "hash não confere para %s",
+                               entrada->caminho);
             resultado = -1;
             break;
         }
@@ -442,11 +457,15 @@ int pacote_extrair(const char *caminho, const char *destino)
         int escrito = snprintf(completo, sizeof completo, "%s/%s", destino, entrada->caminho);
         if (escrito < 0 || (size_t)escrito >= sizeof completo) {
             /* Caminho maior que o buffer: nunca gravar em caminho errado. */
+            if (erro) snprintf(erro, tamanho_erro, "caminho longo demais: %s",
+                               entrada->caminho);
             resultado = -1;
             break;
         }
 
         if (criar_diretorios(completo) != 0) {
+            if (erro) snprintf(erro, tamanho_erro, "não foi possível criar o diretório de %s",
+                               completo);
             resultado = -1;
             break;
         }
@@ -458,15 +477,27 @@ int pacote_extrair(const char *caminho, const char *destino)
 
         FILE *arquivo = fopen(temporario, "wb");
         if (arquivo == NULL) {
+            if (erro) snprintf(erro, tamanho_erro, "não foi possível gravar %s", temporario);
             resultado = -1;
             break;
         }
 
         size_t escritos = fwrite(conteudo + deslocamento, 1,
                                  (size_t)entrada->tamanho, arquivo);
-        if (fclose(arquivo) != 0 || escritos != (size_t)entrada->tamanho ||
-            chmod(temporario, (mode_t)entrada->modo) != 0 ||
-            rename(temporario, completo) != 0) {
+        if (fclose(arquivo) != 0 || escritos != (size_t)entrada->tamanho) {
+            if (erro) snprintf(erro, tamanho_erro, "falha ao gravar %s", temporario);
+            remove(temporario);
+            resultado = -1;
+            break;
+        }
+        if (chmod(temporario, (mode_t)entrada->modo) != 0) {
+            if (erro) snprintf(erro, tamanho_erro, "não foi possível ajustar as permissões de %s", temporario);
+            remove(temporario);
+            resultado = -1;
+            break;
+        }
+        if (rename(temporario, completo) != 0) {
+            if (erro) snprintf(erro, tamanho_erro, "não foi possível substituir %s", completo);
             remove(temporario);
             resultado = -1;
             break;

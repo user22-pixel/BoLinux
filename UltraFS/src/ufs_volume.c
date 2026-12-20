@@ -88,17 +88,23 @@ int ufs_bloco_escrever(ultrafs_volume *volume, uint64_t bloco, const void *orige
 
 int ufs_superbloco_gravar(ultrafs_volume *volume)
 {
-    ultrafs_superbloco copia = volume->sb;
+    ultrafs_superbloco *copia = ufs_temporario_alocar(volume);
     int resultado;
 
-    copia.crc = ufs_le32(ufs_crc_superbloco(&copia));
+    if (copia == NULL)
+        return UFS_ERRO_NOMEM;
+
+    *copia = volume->sb;
+    copia->crc = ufs_le32(ufs_crc_superbloco(copia));
 
     /* O superbloco nunca entra no journal: ele é o registro do checkpoint. */
-    resultado = ufs_host_escrever(&volume->host, ULTRAFS_BLOCO_SUPER, &copia);
-    if (resultado != UFS_OK)
-        return resultado;
+    resultado = ufs_host_escrever(&volume->host, ULTRAFS_BLOCO_SUPER, copia);
+    if (resultado == UFS_OK)
+        resultado = ufs_host_escrever(&volume->host, ULTRAFS_BLOCO_SUPER_COPIA,
+                                      copia);
 
-    return ufs_host_escrever(&volume->host, ULTRAFS_BLOCO_SUPER_COPIA, &copia);
+    ufs_temporario_liberar(volume, copia);
+    return resultado;
 }
 
 int ufs_volume_abrir(ultrafs_volume *volume, const ultrafs_host *host,

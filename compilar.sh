@@ -7,10 +7,8 @@
 # cria a imagem inicializável BoLinux.img pronta para o QEMU. Sem initramfs:
 # o kernel monta a própria imagem como raiz.
 #
-# A imagem tem duas áreas na mesma unidade, sem tabela de partições:
-#   1. área FAT16 de boot (o SYSLINUX só entende sistemas conhecidos);
-#   2. raiz UltraFS com todo o sistema, do tamanho exato do conteúdo.
-# O kernel monta o UltraFS com "offset=" apontando para o início da área 2.
+# A imagem é um único volume UltraFS com todo o sistema, sem área de boot
+# FAT: o bootloader próprio BoIniciar lê o kernel diretamente do UltraFS.
 #
 # Uso: sudo ./compilar.sh
 # Documentação: wiki/compilacao.md
@@ -26,10 +24,8 @@ ARVORE="$SAIDA/arvore"
 VMLINUZ="$SAIDA_KERNEL/arch/x86/boot/bzImage"
 IMAGEM="$RAIZ/BoLinux.img"
 IMAGEM_TMP="$SAIDA/BoLinux.img"
-PONTO_MONTAGEM="$SAIDA/montagem"
 DIR_ULTRAFS="$RAIZ/UltraFS"
-# Tamanho da área FAT de boot (SYSLINUX + kernel). O UltraFS começa depois.
-AREA_BOOT=$((16 * 1024 * 1024))
+DIR_BOINICIAR="$RAIZ/BoIniciar"
 
 # ---------------------------------------------------------------------------
 # Mensagens
@@ -46,7 +42,7 @@ verificar_dependencias() {
     local faltando=()
     local ferramenta
 
-    for ferramenta in gcc make ld ar mkfs.vfat losetup mount umount syslinux dd find; do
+    for ferramenta in gcc make ld ar objcopy truncate du find; do
         if ! command -v "$ferramenta" >/dev/null 2>&1; then
             faltando+=("$ferramenta")
         fi
@@ -54,29 +50,13 @@ verificar_dependencias() {
 
     if ((${#faltando[@]} > 0)); then
         erro "Ferramentas ausentes: ${faltando[*]}"
-        echo "Instale com: sudo apt-get install -y build-essential dosfstools syslinux syslinux-common util-linux"
+        echo "Instale com: sudo apt-get install -y build-essential binutils coreutils"
         echo "Veja também: wiki/dependencias.md"
-        exit 1
-    fi
-
-    if [[ ! -f /usr/lib/syslinux/modules/bios/menu.c32 ]]; then
-        erro "Módulo menu.c32 do SYSLINUX não encontrado (instale syslinux-common)."
-        exit 1
-    fi
-
-    if [[ ! -f /usr/lib/syslinux/mbr/mbr.bin && ! -f /usr/lib/SYSLINUX/mbr.bin ]]; then
-        erro "Código MBR do SYSLINUX não encontrado (instale syslinux-common)."
         exit 1
     fi
 
     if [[ ! -d "$DIR_KERNEL" ]]; then
         erro "Código-fonte do kernel não encontrado em: $DIR_KERNEL"
-        exit 1
-    fi
-
-    if [[ $EUID -ne 0 ]]; then
-        erro "Este script precisa ser executado como root para montar a imagem de disco."
-        echo "Execute: sudo ./compilar.sh"
         exit 1
     fi
 }
@@ -89,7 +69,27 @@ compilar_ultrafs() {
 
     make -C "$DIR_ULTRAFS" -j"$(nproc)" >/dev/null
 
+    # Reintegra o driver na árvore do kernel: garante que o kernel seja
+    # compilado sempre com a versão atual do UltraFS.
+    make -C "$DIR_ULTRAFS" kernel >/dev/null
+
     ok "UltraFS compilado: $DIR_ULTRAFS/bin"
+}
+
+# ---------------------------------------------------------------------------
+# Bootloader próprio (BoIniciar)
+# ---------------------------------------------------------------------------
+compilar_boiniciar() {
+    info "Compilando o bootloader BoIniciar (UEFI)..."
+
+    make -C "$DIR_BOINICIAR" -j"$(nproc)" >/dev/null
+
+    if [[ ! -f "$DIR_BOINICIAR/bin/BoIniciar.efi" ]]; then
+        erro "BoIniciar.efi não foi gerado."
+        exit 1
+    fi
+
+    ok "Bootloader compilado: $DIR_BOINICIAR/bin/BoIniciar.efi"
 }
 
 # ---------------------------------------------------------------------------
@@ -126,27 +126,6 @@ compilar_programas() {
 
     local inc=(-I"$RAIZ/sistema/biblioteca")
 
-    # Instalador: embute o código MBR do SYSLINUX como vetor C.
-    local mbr="/usr/lib/syslinux/mbr/mbr.bin"
-    [[ -f "$mbr" ]] || mbr="/usr/lib/SYSLINUX/mbr.bin"
-    local gerado="$SAIDA/gerado"
-    mkdir -p "$gerado"
-    {
-        echo "/* Gerado por compilar.sh a partir de $mbr. Não edite. */"
-        echo "static const unsigned char mbr_bin[] = {"
-        od -An -v -tu1 "$mbr" | tr -s ' ' | sed -e 's/^ //' -e 's/ /,/g' -e 's/$/,/'
-        echo "};"
-        echo "static const unsigned int mbr_bin_len = sizeof(mbr_bin);"
-    } > "$gerado/mbr_bin.h"
-
-    # Deslocamento do UltraFS dentro da imagem (início depois da área FAT).
-    {
-        echo "/* Gerado por compilar.sh. Não edite. */"
-        echo "#ifndef BOLINUX_DESLOCAMENTO_IMAGEM"
-        echo "#define BOLINUX_DESLOCAMENTO_IMAGEM ${AREA_BOOT}ULL"
-        echo "#endif"
-    } > "$gerado/deslocamento.h"
-
     # Bibliotecas do sistema, todas com a extensão própria .bib e
     # carregadas em tempo de execução pelo carregador em /bib:
     #   libbo.bib        identidade da distribuição
@@ -165,7 +144,7 @@ compilar_programas() {
     gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libgrafica.bib \
         -o "$DIR_BIB/libgrafica.bib" "$RAIZ/sistema/biblioteca/grafica.c"
 
-    gcc "${bib[@]}" "${inc[@]}" -I"$gerado" -Wl,-soname,libdisco.bib \
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libdisco.bib \
         -o "$DIR_BIB/libdisco.bib" "$RAIZ/sistema/biblioteca/disco.c"
 
     # Rede e pacotes: suporte do sistema à internet e ao formato .bop.
@@ -255,7 +234,7 @@ compilar_programas() {
         "$DIR_BIB/libgrafica.bib" \
         "$DIR_BIB/libterminal.bib"
 
-    gcc "${ligar[@]}" "${inc[@]}" -I"$gerado" \
+    gcc "${ligar[@]}" "${inc[@]}" \
         -o "$ARVORE/programas/boinstall" \
         "$RAIZ/sistema/boinstall/"*.c \
         "$DIR_BIB/libdisco.bib" \
@@ -270,7 +249,7 @@ compilar_programas() {
 
     # Ferramenta do UltraFS usada pelo instalador para crescer o sistema de
     # arquivos até o tamanho real do disco de destino.
-    gcc "${ligar[@]}" "${inc[@]}" -I"$DIR_ULTRAFS/include" -I"$gerado" \
+    gcc "${ligar[@]}" "${inc[@]}" -I"$DIR_ULTRAFS/include" \
         -o "$ARVORE/programas/ultrafs-expandir" \
         "$DIR_ULTRAFS/ferramentas/ultrafs-expandir.c" \
         "$DIR_ULTRAFS/build/libultrafs.a"
@@ -300,74 +279,25 @@ montar_arvore() {
 # ---------------------------------------------------------------------------
 # Imagem de disco
 # ---------------------------------------------------------------------------
-LIMPAR_LOOP=""
-LIMPAR_MONTAGEM=0
-
-# No Puppy Linux o "umount" é um wrapper que desanexa o dispositivo de loop
-# com "-d" antes da escrita terminar, corrompendo o sistema de arquivos.
-# Usamos a versão completa quando ela existir.
-UMOUNT="umount"
-if command -v umount-FULL >/dev/null 2>&1; then
-    UMOUNT="umount-FULL"
-fi
-
-limpar() {
-    set +e
-    if [[ $LIMPAR_MONTAGEM -eq 1 ]]; then
-        "$UMOUNT" "$PONTO_MONTAGEM" 2>/dev/null
-    fi
-    if [[ -n "$LIMPAR_LOOP" ]]; then
-        losetup -d "$LIMPAR_LOOP" 2>/dev/null
-    fi
-}
-trap limpar EXIT
-
 gerar_imagem() {
     info "Criando a imagem de disco BoLinux.img..."
 
-    local modulos_syslinux="/usr/lib/syslinux/modules/bios"
-    local boot="$SAIDA/boot.img"
     local raiz="$SAIDA/raiz.ufs"
 
-    mkdir -p "$SAIDA" "$PONTO_MONTAGEM"
+    mkdir -p "$SAIDA"
 
-    # 1. Área FAT16 de boot: só o kernel, a configuração e os módulos do
-    #    SYSLINUX (o carregador não entende o UltraFS).
-    rm -f "$boot"
-    dd if=/dev/zero of="$boot" bs=1M count=$((AREA_BOOT / (1024 * 1024))) \
-        conv=sparse status=none
-
-    LIMPAR_LOOP="$(losetup --find --show "$boot")"
-
-    mkfs.vfat -F 16 -n BOLINUX "$LIMPAR_LOOP" >/dev/null
-
-    mount "$LIMPAR_LOOP" "$PONTO_MONTAGEM"
-    LIMPAR_MONTAGEM=1
-
-    mkdir -p "$PONTO_MONTAGEM/inicio" "$PONTO_MONTAGEM/syslinux"
-    cp "$VMLINUZ" "$PONTO_MONTAGEM/inicio/vmlinuz"
-    cp "$RAIZ/bootloader/syslinux/syslinux.cfg" "$PONTO_MONTAGEM/syslinux/syslinux.cfg"
-    cp "$modulos_syslinux/menu.c32" "$modulos_syslinux/libutil.c32" \
-        "$PONTO_MONTAGEM/syslinux/"
-
-    sync
-    "$UMOUNT" "$PONTO_MONTAGEM"
-    LIMPAR_MONTAGEM=0
-
-    info "Instalando o SYSLINUX na área de boot..."
-    syslinux --install "$LIMPAR_LOOP"
-
-    losetup -d "$LIMPAR_LOOP" 2>/dev/null || true
-    LIMPAR_LOOP=""
-
-    # 2. Raiz UltraFS com todo o sistema. O kernel também é colocado em
-    #    /inicio dentro da raiz: o menu do instalador procura kernels ali
-    #    (a área FAT de boot não faz parte da raiz montada). A área é criada
-    #    com folga para a cópia e depois recortada para o tamanho exato
-    #    usado: a imagem final não reserva espaço vazio.
+    # 1. Sistema completo dentro de um único volume UltraFS, sem área de
+    #    boot FAT e sem tabela de partições: o BoIniciar entende o UltraFS
+    #    e lê o kernel diretamente dele. O kernel também fica em /inicio,
+    #    junto do bootloader e da configuração do menu.
     mkdir -p "$ARVORE/inicio"
     cp "$VMLINUZ" "$ARVORE/inicio/vmlinuz"
+    cp "$DIR_BOINICIAR/bin/BoIniciar.efi" "$ARVORE/inicio/BoIniciar.efi"
+    cp "$RAIZ/bootloader/boiniciar/boiniciar.conf" \
+        "$ARVORE/inicio/boiniciar.conf"
 
+    # 2. O volume é criado com folga para a cópia e depois recortado para o
+    #    tamanho exato usado: a imagem final não reserva espaço vazio.
     rm -f "$raiz"
     local bytes
     bytes="$(du -sb "$ARVORE" | cut -f1)"
@@ -378,11 +308,7 @@ gerar_imagem() {
     "$DIR_ULTRAFS/bin/ultrafs" popular "$raiz" "$ARVORE" /
     "$DIR_ULTRAFS/bin/ultrafs-expandir" --exato "$raiz" >/dev/null
 
-    # 3. Junta as duas áreas: boot FAT + raiz UltraFS.
-    cat "$boot" "$raiz" > "$IMAGEM_TMP"
-    rm -f "$boot" "$raiz"
-
-    mv -f "$IMAGEM_TMP" "$IMAGEM"
+    mv -f "$raiz" "$IMAGEM"
 
     ok "Imagem criada: $IMAGEM ($(( $(stat -c %s "$IMAGEM") / 1024 )) KiB)"
 }
@@ -391,11 +317,12 @@ gerar_imagem() {
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.9.2026 - compilação"
+    info "BoLinux v0.1 Build 0.10.2026 - compilação"
     verificar_dependencias
     compilar_ultrafs
     montar_arvore
     compilar_kernel
+    compilar_boiniciar
     gerar_imagem
 
     echo

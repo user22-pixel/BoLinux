@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.1 Build 0.9.2026** - distribuição Linux independente,
+**BoLinux v0.1 Build 0.10.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -15,8 +15,8 @@ execução pelo carregador `carregador.bib`.
 ## Início rápido
 
 ```bash
-# 1. Compilar tudo e gerar BoLinux.img (precisa de root para montar a imagem)
-sudo ./compilar.sh
+# 1. Compilar tudo e gerar BoLinux.img
+./compilar.sh
 
 # 2. Inicializar no QEMU
 ./rodar.sh --janela   # abre a janela gráfica
@@ -28,17 +28,15 @@ corretamente, digite `desligar` no terminal.
 
 ## Requisitos
 
-- Linux x86_64 com acesso root
-- `gcc`, `make`, `dosfstools`, `util-linux`
-- `syslinux` + `syslinux-common`
-- `qemu-system-x86` para executar
+- Linux x86_64
+- `gcc`, `make`, `binutils`
+- `qemu-system-x86` e `ovmf` para executar
 
 Instalação em Debian/Ubuntu:
 
 ```bash
 sudo apt-get install -y build-essential flex bison bc perl python3 \
-    libelf-dev dosfstools util-linux \
-    syslinux syslinux-common qemu-system-x86 qemu-utils
+    libelf-dev qemu-system-x86 qemu-utils ovmf
 ```
 
 Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
@@ -46,13 +44,15 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 ## O que o sistema tem
 
-- Inicialização por BIOS em QEMU e VirtualBox (controlador IDE ou
-  SATA), além de emuladores baseados em QEMU, como o Limbo
-- SYSLINUX como bootloader, com menu identificando a versão (sempre legível e selecionado)
+- Inicialização por **UEFI** (firmware OVMF no QEMU), sem BIOS legado
+- **BoIniciar** (`BoIniciar/`): bootloader próprio do BoLinux, com o menu
+  clássico do SYSLINUX recriado (caixa azul, título, seleção e contagem),
+  escrito do zero em C sobre UEFI - sem SYSLINUX, sem FAT e sem outro
+  bootloader
 - Sistema de arquivos próprio **UltraFS** (em `UltraFS/`): formato
   binário original com assinatura `ULTRAFS`, journal próprio, CRC32C,
-  extensões e expansão de volume - a raiz do BoLinux fica nele; uma área
-  FAT mínima permanece só para o SYSLINUX carregar o kernel
+  extensões e expansão de volume - a raiz do BoLinux fica nele e o
+  BoIniciar lê o kernel diretamente dele, sem nenhuma partição FAT
 - Modo ao vivo (`BoLinux.img`): o sistema roda inteiro na memória RAM -
   a imagem nunca é gravada e as alterações somem ao reiniciar; no sistema
   instalado no disco as alterações são salvas
@@ -63,8 +63,11 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - Suporte do sistema a pacotes `.bop` (`libpacote.bib`) e à rede
   (`librede.bib`, com HTTPS via OpenSSL)
 - Repositórios acessados pela internet: o `bop listar`/`bop instalar`
-  baixam o índice assinado e os pacotes do GitHub Releases (com retomada
-  de downloads interrompidos), sem pacote embutido na imagem
+  baixam o índice assinado e os pacotes do repositório (com retomada de
+  downloads interrompidos e reaproveitamento do cache em `/cache` sem
+  rede), sem pacote embutido na imagem; o sistema é publicado em pacotes
+  por componente (kernel, bootloader, base, shell, gráfico, instalador e
+  rede), gerados pelo `gerar-pacotes.sh`
 - Kernel Linux `7.3.9-BoLinux` mínimo (sem módulos), com o driver do
   UltraFS embutido
 - Sistema raiz diretamente na imagem, em diretórios e arquivos comuns
@@ -98,7 +101,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 | `sistema/` | Código do init, do shell `bolsh`, do servidor gráfico `sergra`, do instalador `boinstall`, das bibliotecas do sistema (incluindo rede e pacotes `.bop`) e do carregador. |
 | `raiz/` | Conteúdo do sistema raiz (configurações e usuários). |
 | `kernel/bolinux.fragmento` | Configuração mínima do kernel. |
-| `bootloader/syslinux/syslinux.cfg` | Configuração do SYSLINUX. |
+| `bootloader/boiniciar/boiniciar.conf` | Configuração do menu do BoIniciar. |
+| `BoIniciar/` | Bootloader próprio (UEFI): código, ferramentas, testes e docs. |
 | `UltraFS/` | Sistema de arquivos próprio: núcleo, ferramentas, driver do kernel, testes e docs. |
 | `linux-7.3.9/` | Código-fonte do kernel (com o driver do UltraFS integrado pelo `compilar.sh`). |
 | `build/` | Artefatos intermediários (gerado). |
@@ -131,10 +135,12 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 ## Limitações da v0.1
 
-Sem rede nem multiusuário; a interface gráfica se resume à janela do
-`sergra` e o shell não tem pipes nem redirecionamento. O instalador
-`boinstall` só funciona no sistema ao vivo
-(`BoLinux.img`), só oferece BIOS/MBR, uma partição (área FAT de boot +
-raiz UltraFS, expandida para todo o disco na instalação) e assume que o
-disco instalado será `/dev/sda` no boot.
+Sem multiplexação de terminais nem multiusuário; a interface gráfica se
+resume à janela do `sergra` e o shell não tem pipes nem redirecionamento.
+O servidor gráfico `sergra` ainda usa o modo VGA/Bochs VBE do QEMU, que não
+existe no firmware UEFI: no modo UEFI o console funciona pelo framebuffer
+da UEFI e pela serial. O instalador `boinstall` só funciona no sistema ao
+vivo (`BoLinux.img`), cria uma partição UltraFS (expandida para todo o
+disco na instalação) e assume que o disco instalado será `/dev/sda1` no
+boot.
 É uma primeira versão real e funcional, com espaço para crescer.

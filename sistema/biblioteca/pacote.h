@@ -25,8 +25,10 @@
 int pacote_manifesto(const char *caminho, char **manifesto, size_t *tamanho);
 
 /* Extrai o conteúdo do pacote sob "destino", conferindo o sha256 e o
- * tamanho de cada arquivo. Retorna 0 em sucesso. */
-int pacote_extrair(const char *caminho, const char *destino);
+ * tamanho de cada arquivo. Retorna 0 em sucesso; "erro" recebe o motivo
+ * da falha. */
+int pacote_extrair(const char *caminho, const char *destino,
+                   char *erro, size_t tamanho_erro);
 
 /* SHA-256 do BoLinux. */
 void pacote_sha256(const void *dados, size_t tamanho, unsigned char saida[32]);

@@ -43,7 +43,7 @@
       <div class="inicio__bola" aria-hidden="true"></div>
       <div class="container inicio__grade">
         <div class="inicio__texto">
-          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.9.2026</p>
+          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.10.2026</p>
           <h1 class="revelar">Bo<span>Linux</span></h1>
           <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero sobre o UltraFS - o sistema de arquivos próprio - e um shell próprio que fala português.</p>
           <div class="inicio__acoes revelar">
@@ -100,13 +100,13 @@
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">07</span>
-            <h3>Boot com SYSLINUX</h3>
-            <p>Menu de inicialização que identifica a versão, com uma área FAT mínima de boot - a raiz do sistema é o UltraFS.</p>
+            <h3>Boot próprio: BoIniciar</h3>
+            <p>Bootloader próprio do BoLinux, por UEFI, com o menu clássico do SYSLINUX recriado: ele lê o kernel direto do UltraFS, sem nenhuma partição FAT.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">08</span>
             <h3>Vídeo e serial</h3>
-            <p>Console de vídeo em <code>tty1</code> (a roda do mouse rola o texto) e console serial em <code>ttyS0</code>, pronto para rodar no QEMU, na VirtualBox ou em emuladores baseados em QEMU, como o Limbo.</p>
+            <p>Console de vídeo em <code>tty1</code> (a roda do mouse rola o texto) e console serial em <code>ttyS0</code>, com firmware UEFI (OVMF no QEMU), sem BIOS legado.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">10</span>
@@ -135,12 +135,12 @@
             <ul>
               <li>Sem rede, interface gráfica completa ou multiusuário.</li>
               <li>O shell não tem pipes nem redirecionamento.</li>
-              <li>O <code>boinstall</code> funciona só no sistema ao vivo, em BIOS/MBR, com uma partição (raiz UltraFS expandida na instalação).</li>
+              <li>O <code>boinstall</code> funciona só no sistema ao vivo, com uma partição UltraFS (expandida na instalação) e UEFI.</li>
             </ul>
           </div>
         </div>
         <ol class="fluxo revelar" aria-label="Sequência de inicialização">
-          <li><span class="fluxo__passo">Boot</span><strong>SYSLINUX</strong><em>Menu com a versão do sistema</em></li>
+          <li><span class="fluxo__passo">Boot</span><strong>BoIniciar</strong><em>Menu com a versão do sistema, lendo o UltraFS</em></li>
           <li><span class="fluxo__passo">Kernel</span><strong>Linux 7.3.9-BoLinux</strong><em>Configuração mínima, sem módulos</em></li>
           <li><span class="fluxo__passo">PID 1</span><strong>iniciar</strong><em>Modo ao vivo (RAM) ou instalado, e os terminais</em></li>
           <li><span class="fluxo__passo">Usuário</span><strong>bolsh</strong><em>Shell interativo com bibliotecas .bib</em></li>
@@ -160,10 +160,10 @@
           <article class="download download--destaque revelar">
             <p class="download__tipo">Imagem do sistema</p>
             <h3>BoLinux.img</h3>
-            <p>Imagem inicializável (área FAT de boot + raiz UltraFS) com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
+            <p>Imagem inicializável (um único volume UltraFS) com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
             <ul class="download__dados">
-              <li><span>Versão</span>v0.1 Build 0.9.2026</li>
-              <li><span>Tamanho</span>16 MB de boot + raiz exacta</li>
+              <li><span>Versão</span>v0.1 Build 0.10.2026</li>
+              <li><span>Tamanho</span>raiz exata</li>
               <li><span>Arquitetura</span>x86_64</li>
             </ul>
             <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux/raw/main/BoLinux.img">Baixar imagem</a>
@@ -216,17 +216,15 @@
 
           <div class="painel" role="tabpanel" id="painel-requisitos" aria-labelledby="aba-requisitos" hidden>
             <ul class="lista">
-              <li>Linux x86_64 com acesso root</li>
-              <li><code>gcc</code>, <code>make</code>, <code>dosfstools</code>, <code>util-linux</code></li>
-              <li><code>syslinux</code> e <code>syslinux-common</code></li>
-              <li><code>qemu-system-x86</code> para executar</li>
+              <li>Linux x86_64</li>
+              <li><code>gcc</code>, <code>make</code> e <code>binutils</code></li>
+              <li><code>qemu-system-x86</code> e <code>ovmf</code> para executar</li>
             </ul>
             <h3>Instalação em Debian/Ubuntu</h3>
             <div class="codigo">
               <pre><code>sudo apt-get install -y build-essential flex bison bc perl python3 \
-    libelf-dev dosfstools util-linux \
-    syslinux syslinux-common qemu-system-x86 qemu-utils</code></pre>
-              <button type="button" class="copiar" data-copiar="sudo apt-get install -y build-essential flex bison bc perl python3 libelf-dev dosfstools util-linux syslinux syslinux-common qemu-system-x86 qemu-utils">Copiar</button>
+    libelf-dev qemu-system-x86 qemu-utils ovmf</code></pre>
+              <button type="button" class="copiar" data-copiar="sudo apt-get install -y build-essential flex bison bc perl python3 libelf-dev qemu-system-x86 qemu-utils ovmf">Copiar</button>
             </div>
           </div>
 
@@ -259,7 +257,8 @@
                   <tr><td><code>sistema/</code></td><td>Código do init, do <code>bolsh</code>, do <code>sergra</code>, do <code>boinstall</code> e da biblioteca do sistema</td></tr>
                   <tr><td><code>raiz/</code></td><td>Conteúdo do sistema raiz: configurações e usuários</td></tr>
                   <tr><td><code>kernel/bolinux.fragmento</code></td><td>Configuração mínima do kernel</td></tr>
-                  <tr><td><code>bootloader/syslinux/</code></td><td>Configuração do SYSLINUX</td></tr>
+                  <tr><td><code>bootloader/boiniciar/</code></td><td>Configuração do menu do BoIniciar</td></tr>
+                  <tr><td><code>BoIniciar/</code></td><td>Bootloader próprio (UEFI): código, ferramentas, testes e documentação</td></tr>
                   <tr><td><code>UltraFS/</code></td><td>Sistema de arquivos próprio: núcleo, ferramentas, driver do kernel, testes e documentação</td></tr>
                   <tr><td><code>linux-7.3.9/</code></td><td>Código-fonte do kernel, com o driver do UltraFS integrado na compilação</td></tr>
                 </tbody>

@@ -286,7 +286,7 @@ static void preparar_sistemas_de_arquivos(void)
 
     if (disco_raiz_eh_particao()) {
         /* Sistema instalado: a raiz é uma partição e as alterações são
-         * gravadas nela. O SYSLINUX inicia a raiz somente leitura. */
+         * gravadas nela. O BoIniciar inicia a raiz somente leitura. */
         if (mount(NULL, "/", NULL, MS_REMOUNT, NULL) != 0)
             fprintf(stderr, "[init] aviso: não foi possível liberar a escrita na raiz: %s\n",
                     strerror(errno));

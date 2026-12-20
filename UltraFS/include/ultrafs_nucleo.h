@@ -113,6 +113,18 @@ typedef struct ultrafs_volume {
     uint64_t blocos_escritos;
 } ultrafs_volume;
 
+/* Buffer temporário de um bloco, fora da pilha: no kernel a pilha é
+ * pequena para buffers de 4096 bytes. Libere com ufs_temporario_liberar. */
+static inline void *ufs_temporario_alocar(ultrafs_volume *volume)
+{
+    return ufs_host_alocar(&volume->host, ULTRAFS_BLOCO);
+}
+
+static inline void ufs_temporario_liberar(ultrafs_volume *volume, void *ponteiro)
+{
+    ufs_host_liberar(&volume->host, ponteiro);
+}
+
 /* -------------------------------------------------------------------------
  * Transação do journal.
  *

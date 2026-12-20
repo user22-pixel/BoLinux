@@ -25,7 +25,6 @@
 
 #define CATALOGO "/configuracoes/catalogo.bop"
 #define CACHE "/cache"
-#define MAXIMO_ITENS 128
 /* Mensagens de erro carregam caminhos de até ~600 bytes (catálogo, cache,
  * chave pública); 1024 comporta todos sem truncar. */
 #define TAMANHO_ERRO 1024
@@ -42,8 +41,10 @@ typedef struct {
 } Item;
 
 typedef struct {
-    Item itens[MAXIMO_ITENS];
+    Item *itens;               /* cresce conforme o índice (sem limite fixo) */
     int total;
+    int capacidade;
+    int sem_memoria;
     const char *repositorio;
 } Coleta;
 
@@ -202,12 +203,14 @@ static int ler_catalogo(Repositorio *repo)
 
 /* ------------------------------- Internet ------------------------------- */
 
-/* Baixa o índice do repositório e valida a assinatura.
- * Devolve o caminho do índice em cache. */
+/* Baixa o índice do repositório e valida a assinatura. Sem conexão, usa o
+ * índice e a assinatura guardados no cache do disco. Devolve o caminho do
+ * índice em cache. */
 static int obter_indice(const Repositorio *repo, char *caminho_indice,
                         size_t tamanho, char *erro, size_t tamanho_erro)
 {
     char diretorio[600];
+    char caminho_assinatura[700];
     snprintf(diretorio, sizeof diretorio, "%s/%s", CACHE, repo->nome);
 
     if (criar_diretorios(diretorio) != 0) {
@@ -216,27 +219,68 @@ static int obter_indice(const Repositorio *repo, char *caminho_indice,
     }
 
     snprintf(caminho_indice, tamanho, "%s/indice.bop", diretorio);
+    snprintf(caminho_assinatura, sizeof caminho_assinatura,
+             "%s/indice.bop.assinatura", diretorio);
 
     char url[1024];
     juntar_url(repo->url, "indice.bop", url, sizeof url);
 
-    if (rede_baixar_arquivo(url, caminho_indice, erro, tamanho_erro) != 0)
-        return -1;
+    /* Tenta o índice mais novo; se a rede falhar, aproveita o cache. */
+    int do_cache = 0;
+    if (rede_baixar_arquivo(url, caminho_indice, erro, tamanho_erro) != 0) {
+        if (access(caminho_indice, R_OK) != 0 ||
+            access(caminho_assinatura, R_OK) != 0)
+            return -1;
+        do_cache = 1;
+        printf("bop: sem conexão com %s; usando o índice em cache.\n",
+               repo->nome);
+    }
 
-    /* Assinatura do índice. */
-    char url_assinatura[1024];
-    juntar_url(repo->url, "indice.bop.assinatura", url_assinatura, sizeof url_assinatura);
+    /* Assinatura: baixada (e guardada no cache) ou lida do próprio cache. */
+    unsigned char *assinatura = NULL;
+    size_t tamanho_assinatura = 0;
 
-    Memoria assinatura = { 0 };
-    char erro_rede[256] = "";
-    int status = rede_http_obter(url_assinatura, destino_memoria, &assinatura,
-                                 erro_rede, sizeof erro_rede);
+    if (do_cache) {
+        assinatura = (unsigned char *)ler_arquivo(caminho_assinatura,
+                                                  &tamanho_assinatura);
+        if (assinatura == NULL) {
+            snprintf(erro, tamanho_erro, "assinatura em cache ilegível em %s",
+                     caminho_assinatura);
+            return -1;
+        }
+    } else {
+        char url_assinatura[1024];
+        juntar_url(repo->url, "indice.bop.assinatura", url_assinatura,
+                   sizeof url_assinatura);
 
-    if (status != 200 || assinatura.total == 0) {
-        snprintf(erro, tamanho_erro, "assinatura não encontrada no repositório %s",
-                 repo->nome);
-        free(assinatura.dados);
-        return -1;
+        Memoria baixada = { 0 };
+        char erro_rede[256] = "";
+        int status = rede_http_obter(url_assinatura, destino_memoria, &baixada,
+                                     erro_rede, sizeof erro_rede);
+
+        if (status != 200 || baixada.total == 0) {
+            snprintf(erro, tamanho_erro,
+                     "assinatura não encontrada no repositório %s", repo->nome);
+            free(baixada.dados);
+            return -1;
+        }
+
+        FILE *arquivo = fopen(caminho_assinatura, "wb");
+        if (arquivo != NULL) {
+            fwrite(baixada.dados, 1, baixada.total, arquivo);
+            fclose(arquivo);
+        }
+
+        assinatura = malloc(baixada.total);
+        if (assinatura != NULL) {
+            memcpy(assinatura, baixada.dados, baixada.total);
+            tamanho_assinatura = baixada.total;
+        }
+        free(baixada.dados);
+        if (assinatura == NULL) {
+            snprintf(erro, tamanho_erro, "memória insuficiente");
+            return -1;
+        }
     }
 
     /* Chave pública e verificação. */
@@ -249,20 +293,21 @@ static int obter_indice(const Repositorio *repo, char *caminho_indice,
                  repo->chave);
         free(indice);
         free(chave);
-        free(assinatura.dados);
+        free(assinatura);
         return -1;
     }
 
     int valida = pacote_verificar_assinatura(indice, tamanho_indice,
-                                             assinatura.dados, assinatura.total,
+                                             assinatura, tamanho_assinatura,
                                              chave);
 
     free(indice);
     free(chave);
-    free(assinatura.dados);
+    free(assinatura);
 
     if (valida != 0) {
         remove(caminho_indice);
+        remove(caminho_assinatura);
         snprintf(erro, tamanho_erro,
                  "assinatura inválida para o índice de %s", repo->nome);
         return -1;
@@ -310,11 +355,20 @@ static void imprimir_descricao(const char *texto, size_t disponivel)
 static void visitar(void *contexto, const PacoteResumo *pacote)
 {
     Coleta *coleta = contexto;
+    Item *item;
 
-    if (coleta->total >= MAXIMO_ITENS)
-        return;
+    if (coleta->total == coleta->capacidade) {
+        int nova = coleta->capacidade > 0 ? coleta->capacidade * 2 : 16;
+        Item *itens = realloc(coleta->itens, (size_t)nova * sizeof *itens);
+        if (itens == NULL) {
+            coleta->sem_memoria = 1;
+            return;
+        }
+        coleta->itens = itens;
+        coleta->capacidade = nova;
+    }
 
-    Item *item = &coleta->itens[coleta->total++];
+    item = &coleta->itens[coleta->total++];
     snprintf(item->repositorio, sizeof item->repositorio, "%s", coleta->repositorio);
     item->pacote = *pacote;
 }
@@ -324,7 +378,20 @@ static int coletar(const char *caminho_indice, const char *repositorio, Coleta *
     memset(coleta, 0, sizeof *coleta);
     coleta->repositorio = repositorio;
 
-    return pacote_indice_visitar(caminho_indice, visitar, coleta) < 0 ? -1 : 0;
+    if (pacote_indice_visitar(caminho_indice, visitar, coleta) < 0)
+        return -1;
+    if (coleta->sem_memoria)
+        return -1;
+    return 0;
+}
+
+/* Libera a lista de pacotes coletados. */
+static void descartar(Coleta *coleta)
+{
+    free(coleta->itens);
+    coleta->itens = NULL;
+    coleta->total = 0;
+    coleta->capacidade = 0;
 }
 
 static int carregar(Repositorio *repo, Coleta *coleta, char *erro, size_t tamanho_erro)
@@ -386,6 +453,7 @@ static int listar(void)
     }
 
     printf("\n%d pacote(s) encontrado(s).\n", coleta.total);
+    descartar(&coleta);
     return 0;
 }
 
@@ -438,6 +506,7 @@ static int instalar(int argc, char **argv)
     if (numero < 1 || numero > coleta.total) {
         printf("bop: número inválido: %d (use \"bop listar\": 1 a %d)\n",
                numero, coleta.total);
+        descartar(&coleta);
         return 1;
     }
 
@@ -454,6 +523,7 @@ static int instalar(int argc, char **argv)
 
     if (!confirmar("Confirma a instalação?")) {
         printf("Instalação cancelada.\n");
+        descartar(&coleta);
         return 0;
     }
 
@@ -466,29 +536,50 @@ static int instalar(int argc, char **argv)
 
     char diretorio[600], caminho[1024];
     snprintf(diretorio, sizeof diretorio, "%s/%s", CACHE, repo.nome);
-    snprintf(caminho, sizeof caminho, "%s/%s", diretorio, nome_arquivo);
+    {
+        int escrito = snprintf(caminho, sizeof caminho, "%s/%s", diretorio,
+                               nome_arquivo);
+        if (escrito < 0 || (size_t)escrito >= sizeof caminho) {
+            printf("bop: caminho do pacote longo demais\n");
+            descartar(&coleta);
+            return 1;
+        }
+    }
 
     if (criar_diretorios(diretorio) != 0) {
         printf("bop: não foi possível criar %s\n", diretorio);
         return 1;
     }
 
-    printf("Baixando %s...\n", url);
-
-    /* Baixa (retomando se preciso) e confere o hash contra o índice;
-     * em hash errado, descarta e tenta de novo uma vez. */
+    /* Já está no cache do disco com o hash certo? Usa sem baixar. */
     unsigned char hash[32];
     char hex[65];
     int pronto = 0;
 
+    if (pacote_sha256_arquivo(caminho, hash) == 0) {
+        pacote_sha256_hex(hash, hex);
+        if (item->pacote.sha256[0] != '\0' &&
+            strcmp(hex, item->pacote.sha256) == 0) {
+            printf("Usando o pacote em cache: %s\n", caminho);
+            pronto = 1;
+        }
+    }
+
+    if (!pronto)
+        printf("Baixando %s...\n", url);
+
+    /* Baixa (retomando se preciso) e confere o hash contra o índice;
+     * em hash errado, descarta e tenta de novo uma vez. */
     for (int tentativa = 0; tentativa < 2 && !pronto; tentativa++) {
         if (rede_baixar_arquivo(url, caminho, erro, sizeof erro) != 0) {
             printf("bop: %s\n", erro);
+            descartar(&coleta);
             return 1;
         }
 
         if (pacote_sha256_arquivo(caminho, hash) != 0) {
             printf("bop: não foi possível ler %s\n", caminho);
+            descartar(&coleta);
             return 1;
         }
 
@@ -501,18 +592,27 @@ static int instalar(int argc, char **argv)
 
     if (!pronto) {
         printf("bop: o hash do pacote não confere com o índice\n");
+        descartar(&coleta);
         return 1;
     }
 
     printf("Instalando %s %s...\n", item->pacote.nome, item->pacote.versao);
 
-    if (pacote_extrair(caminho, "/") != 0) {
-        printf("bop: falha ao instalar o pacote\n");
-        return 1;
+    {
+        char erro_extracao[512] = "";
+        if (pacote_extrair(caminho, "/", erro_extracao,
+                           sizeof erro_extracao) != 0) {
+            printf("bop: falha ao instalar o pacote: %s\n",
+                   erro_extracao[0] != '\0' ? erro_extracao : "erro desconhecido");
+            descartar(&coleta);
+            return 1;
+        }
     }
 
     printf("Pacote %s instalado.\n", item->pacote.nome);
     printf("As alterações só aparecem depois de reiniciar.\n\n");
+
+    descartar(&coleta);
 
     if (confirmar("Deseja reiniciar agora?"))
         return cmd_reiniciar(0, NULL);

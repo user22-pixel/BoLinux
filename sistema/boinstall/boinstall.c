@@ -142,7 +142,7 @@ static int submenu_disco(EstadoConfiguracao *estado)
 static int submenu_gerenciador(EstadoConfiguracao *estado)
 {
     ItemMenu itens[] = {
-        { "SYSLINUX (BIOS/MBR)", "gerenciador de inicialização do BoLinux" },
+        { "BoIniciar (UEFI)", "gerenciador de inicialização do BoLinux" },
         { "Voltar", NULL },
     };
 
@@ -151,7 +151,7 @@ static int submenu_gerenciador(EstadoConfiguracao *estado)
         return 0;
 
     estado->gerenciador_configurado = 1;
-    snprintf(estado->gerenciador, sizeof estado->gerenciador, "SYSLINUX (BIOS/MBR)");
+    snprintf(estado->gerenciador, sizeof estado->gerenciador, "BoIniciar (UEFI)");
     return 1;
 }
 
@@ -176,6 +176,13 @@ static int submenu_kernel(EstadoConfiguracao *estado)
 
         snprintf(caminho, sizeof caminho, "/inicio/%.100s", entrada->d_name);
         if (stat(caminho, &info) != 0 || !S_ISREG(info.st_mode))
+            continue;
+
+        /* Só kernels: o diretório também guarda o bootloader e a
+         * configuração do menu. */
+        if (strstr(entrada->d_name, "vmlinuz") == NULL &&
+            strstr(entrada->d_name, "bzImage") == NULL &&
+            strstr(entrada->d_name, "kernel") == NULL)
             continue;
 
         snprintf(nomes[total], sizeof nomes[total], "%.63s", entrada->d_name);
@@ -234,7 +241,7 @@ static void acao_instalar(EstadoConfiguracao *estado)
              "Resumo da instalação:\n\n"
              "  Disco:         %s (%llu MiB)\n"
              "  Partição:      %u MiB, início em 1 MiB\n"
-             "                 (área FAT de boot + raiz UltraFS)\n"
+             "                 (volume UltraFS)\n"
              "  Inicialização: %s\n"
              "  Kernel:        %s\n\n"
              "ATENÇÃO: todos os dados do disco serão PERDIDOS.\n"
@@ -297,7 +304,7 @@ static void modo_interativo(void)
         if (estado.disco_configurado) {
             snprintf(detalhe_disco, sizeof detalhe_disco,
                      "Disco: %s (%llu MiB)\n"
-                     "Partição: %u MiB (FAT de boot + UltraFS)\n"
+                     "Partição: %u MiB (UltraFS)\n"
                      "Início: 1 MiB\n\n"
                      "Enter para alterar.",
                      estado.disco_nome,
@@ -316,7 +323,7 @@ static void modo_interativo(void)
         } else {
             snprintf(detalhe_gerenciador, sizeof detalhe_gerenciador,
                      "Nenhum gerenciador escolhido.\n\n"
-                     "O BoLinux usa o SYSLINUX (BIOS/MBR).");
+                     "O BoLinux usa o BoIniciar (UEFI).");
         }
 
         char detalhe_kernel[256];

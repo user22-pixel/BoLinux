@@ -35,31 +35,43 @@ int ufs_arquivo_ler(ultrafs_volume *volume, uint64_t ino, uint64_t posicao,
         return UFS_OK;
     }
 
-    while (feito < tamanho) {
-        uint64_t absoluto = posicao + feito;
-        uint32_t logico = (uint32_t)(absoluto / ULTRAFS_BLOCO);
-        size_t deslocamento = (size_t)(absoluto % ULTRAFS_BLOCO);
-        size_t pedaco = ULTRAFS_BLOCO - deslocamento;
-        uint64_t fisico;
+    {
+        uint8_t *bloco = NULL;
 
-        if (pedaco > tamanho - feito)
-            pedaco = tamanho - feito;
+        while (feito < tamanho && resultado == UFS_OK) {
+            uint64_t absoluto = posicao + feito;
+            uint32_t logico = (uint32_t)(absoluto / ULTRAFS_BLOCO);
+            size_t deslocamento = (size_t)(absoluto % ULTRAFS_BLOCO);
+            size_t pedaco = ULTRAFS_BLOCO - deslocamento;
+            uint64_t fisico;
 
-        resultado = ufs_extent_mapear(volume, &inode, logico, &fisico);
-        if (resultado == UFS_ERRO_NAO_ACHADO) {
-            /* Buraco (arquivo esparso): devolve zeros. */
-            memset(saida + feito, 0, pedaco);
-        } else if (resultado != UFS_OK) {
-            return resultado;
-        } else {
-            uint8_t bloco[ULTRAFS_BLOCO];
-            resultado = ufs_bloco_ler(volume, fisico, bloco);
-            if (resultado != UFS_OK)
-                return resultado;
-            memcpy(saida + feito, bloco + deslocamento, pedaco);
+            if (pedaco > tamanho - feito)
+                pedaco = tamanho - feito;
+
+            resultado = ufs_extent_mapear(volume, &inode, logico, &fisico);
+            if (resultado == UFS_ERRO_NAO_ACHADO) {
+                /* Buraco (arquivo esparso): devolve zeros. */
+                memset(saida + feito, 0, pedaco);
+                resultado = UFS_OK;
+            } else if (resultado == UFS_OK) {
+                if (bloco == NULL) {
+                    bloco = ufs_temporario_alocar(volume);
+                    if (bloco == NULL) {
+                        resultado = UFS_ERRO_NOMEM;
+                        break;
+                    }
+                }
+                resultado = ufs_bloco_ler(volume, fisico, bloco);
+                if (resultado == UFS_OK)
+                    memcpy(saida + feito, bloco + deslocamento, pedaco);
+            }
+
+            feito += pedaco;
         }
 
-        feito += pedaco;
+        ufs_temporario_liberar(volume, bloco);
+        if (resultado != UFS_OK)
+            return resultado;
     }
 
     *lidos = feito;
@@ -71,19 +83,26 @@ static int ufs_escrever_bloco_dados(ultrafs_volume *volume, uint64_t fisico,
                                     const uint8_t *dados,
                                     size_t deslocamento, size_t tamanho)
 {
-    uint8_t bloco[ULTRAFS_BLOCO];
+    uint8_t *bloco = ufs_temporario_alocar(volume);
     int resultado;
+
+    if (bloco == NULL)
+        return UFS_ERRO_NOMEM;
 
     if (deslocamento == 0 && tamanho == ULTRAFS_BLOCO) {
         memcpy(bloco, dados, ULTRAFS_BLOCO);
     } else {
         resultado = ufs_host_ler(&volume->host, fisico, bloco);
-        if (resultado != UFS_OK)
+        if (resultado != UFS_OK) {
+            ufs_temporario_liberar(volume, bloco);
             return resultado;
+        }
         memcpy(bloco + deslocamento, dados, tamanho);
     }
 
-    return ufs_host_escrever(&volume->host, fisico, bloco);
+    resultado = ufs_host_escrever(&volume->host, fisico, bloco);
+    ufs_temporario_liberar(volume, bloco);
+    return resultado;
 }
 
 int ufs_arquivo_escrever(ultrafs_volume *volume, uint64_t ino, uint64_t posicao,

@@ -30,23 +30,27 @@ int ufs_inode_ler(ultrafs_volume *volume, uint64_t ino, ultrafs_inode *saida)
 {
     uint64_t bloco;
     uint32_t posicao;
-    uint8_t dados[ULTRAFS_BLOCO];
+    uint8_t *dados;
     int resultado = ufs_inode_localizar(volume, ino, &bloco, &posicao);
 
     if (resultado != UFS_OK)
         return resultado;
 
+    dados = ufs_temporario_alocar(volume);
+    if (dados == NULL)
+        return UFS_ERRO_NOMEM;
+
     resultado = ufs_bloco_ler(volume, bloco, dados);
-    if (resultado != UFS_OK)
-        return resultado;
+    if (resultado == UFS_OK) {
+        memcpy(saida, dados + posicao * ULTRAFS_INODE_TAM, ULTRAFS_INODE_TAM);
+        if (ufs_le64(saida->numero) != ino)
+            resultado = UFS_ERRO_CORRUPTO;
+        else if (ufs_crc_inode(saida) != ufs_le32(saida->crc))
+            resultado = UFS_ERRO_CORRUPTO;
+    }
 
-    memcpy(saida, dados + posicao * ULTRAFS_INODE_TAM, ULTRAFS_INODE_TAM);
-
-    if (ufs_le64(saida->numero) != ino)
-        return UFS_ERRO_CORRUPTO;
-    if (ufs_crc_inode(saida) != ufs_le32(saida->crc))
-        return UFS_ERRO_CORRUPTO;
-    return UFS_OK;
+    ufs_temporario_liberar(volume, dados);
+    return resultado;
 }
 
 int ufs_inode_gravar(ultrafs_volume *volume, const ultrafs_inode *inode)
@@ -54,20 +58,26 @@ int ufs_inode_gravar(ultrafs_volume *volume, const ultrafs_inode *inode)
     uint64_t ino = ufs_le64(inode->numero);
     uint64_t bloco;
     uint32_t posicao;
-    uint8_t dados[ULTRAFS_BLOCO];
+    uint8_t *dados;
     ultrafs_inode copia = *inode;
     int resultado = ufs_inode_localizar(volume, ino, &bloco, &posicao);
 
     if (resultado != UFS_OK)
         return resultado;
 
-    resultado = ufs_bloco_ler(volume, bloco, dados);
-    if (resultado != UFS_OK)
-        return resultado;
+    dados = ufs_temporario_alocar(volume);
+    if (dados == NULL)
+        return UFS_ERRO_NOMEM;
 
-    copia.crc = ufs_le32(ufs_crc_inode(&copia));
-    memcpy(dados + posicao * ULTRAFS_INODE_TAM, &copia, ULTRAFS_INODE_TAM);
-    return ufs_bloco_escrever(volume, bloco, dados);
+    resultado = ufs_bloco_ler(volume, bloco, dados);
+    if (resultado == UFS_OK) {
+        copia.crc = ufs_le32(ufs_crc_inode(&copia));
+        memcpy(dados + posicao * ULTRAFS_INODE_TAM, &copia, ULTRAFS_INODE_TAM);
+        resultado = ufs_bloco_escrever(volume, bloco, dados);
+    }
+
+    ufs_temporario_liberar(volume, dados);
+    return resultado;
 }
 
 int ufs_inode_alocar(ultrafs_volume *volume, uint32_t modo, uint64_t *ino)
