@@ -233,7 +233,8 @@ static void acao_instalar(EstadoConfiguracao *estado)
     snprintf(resumo, sizeof resumo,
              "Resumo da instalação:\n\n"
              "  Disco:         %s (%llu MiB)\n"
-             "  Partição:      FAT16 ativa, %u MiB, início em 1 MiB\n"
+             "  Partição:      %u MiB, início em 1 MiB\n"
+             "                 (área FAT de boot + raiz UltraFS)\n"
              "  Inicialização: %s\n"
              "  Kernel:        %s\n\n"
              "ATENÇÃO: todos os dados do disco serão PERDIDOS.\n"
@@ -296,7 +297,7 @@ static void modo_interativo(void)
         if (estado.disco_configurado) {
             snprintf(detalhe_disco, sizeof detalhe_disco,
                      "Disco: %s (%llu MiB)\n"
-                     "Partição: FAT16 ativa, %u MiB\n"
+                     "Partição: %u MiB (FAT de boot + UltraFS)\n"
                      "Início: 1 MiB\n\n"
                      "Enter para alterar.",
                      estado.disco_nome,

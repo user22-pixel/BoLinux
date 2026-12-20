@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0
+# UltraFS - sistema de arquivos nativo do BoLinux.
+
+config ULTRAFS_FS
+	bool "UltraFS (BoLinux)"
+	depends on BLOCK
+	help
+	  Sistema de arquivos nativo do BoLinux, com journal próprio,
+	  CRC32C por bloco de metadados, extensões para alocação dinâmica
+	  e expansão de volume para ocupar todo o dispositivo.
+
+	  É ele que guarda o sistema raiz do BoLinux (BoLinux.img), então
+	  diga Y para o sistema inicializar.

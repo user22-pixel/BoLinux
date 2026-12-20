@@ -43,16 +43,16 @@
       <div class="inicio__bola" aria-hidden="true"></div>
       <div class="container inicio__grade">
         <div class="inicio__texto">
-          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.8.2026</p>
+          <p class="selo revelar"><span class="selo__ponto"></span> v0.1 · Build 0.9.2026</p>
           <h1 class="revelar">Bo<span>Linux</span></h1>
-          <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero e um shell próprio que fala português.</p>
+          <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero sobre o UltraFS - o sistema de arquivos próprio - e um shell próprio que fala português.</p>
           <div class="inicio__acoes revelar">
             <a class="botao botao--principal" href="#download">Baixar o BoLinux</a>
             <a class="botao" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Ver no GitHub <span aria-hidden="true">↗</span></a>
           </div>
           <dl class="fatos revelar">
             <div><dt>Kernel</dt><dd>7.3.9-BoLinux</dd></div>
-            <div><dt>Imagem</dt><dd>32 MB</dd></div>
+            <div><dt>Raiz</dt><dd>UltraFS</dd></div>
             <div><dt>Licença</dt><dd>GPL-2.0</dd></div>
           </dl>
         </div>
@@ -101,12 +101,17 @@
           <article class="recurso revelar">
             <span class="recurso__num">07</span>
             <h3>Boot com SYSLINUX</h3>
-            <p>Menu de inicialização que identifica a versão e imagem FAT que abre direto no gerenciador de arquivos.</p>
+            <p>Menu de inicialização que identifica a versão, com uma área FAT mínima de boot - a raiz do sistema é o UltraFS.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">08</span>
             <h3>Vídeo e serial</h3>
             <p>Console de vídeo em <code>tty1</code> (a roda do mouse rola o texto) e console serial em <code>ttyS0</code>, pronto para rodar no QEMU, na VirtualBox ou em emuladores baseados em QEMU, como o Limbo.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">10</span>
+            <h3>UltraFS</h3>
+            <p>Sistema de arquivos próprio do BoLinux, projetado do zero: assinatura <code>ULTRAFS</code>, blocos de 4096 bytes, CRC32C, extensões, journal próprio e expansão para todo o disco na instalação.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">09</span>
@@ -130,7 +135,7 @@
             <ul>
               <li>Sem rede, interface gráfica completa ou multiusuário.</li>
               <li>O shell não tem pipes nem redirecionamento.</li>
-              <li>O <code>boinstall</code> funciona só no sistema ao vivo, em BIOS/MBR, com uma partição FAT16.</li>
+              <li>O <code>boinstall</code> funciona só no sistema ao vivo, em BIOS/MBR, com uma partição (raiz UltraFS expandida na instalação).</li>
             </ul>
           </div>
         </div>
@@ -155,10 +160,10 @@
           <article class="download download--destaque revelar">
             <p class="download__tipo">Imagem do sistema</p>
             <h3>BoLinux.img</h3>
-            <p>Imagem FAT inicializável com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
+            <p>Imagem inicializável (área FAT de boot + raiz UltraFS) com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
             <ul class="download__dados">
-              <li><span>Versão</span>v0.1 Build 0.8.2026</li>
-              <li><span>Tamanho</span>32 MB</li>
+              <li><span>Versão</span>v0.1 Build 0.9.2026</li>
+              <li><span>Tamanho</span>16 MB de boot + raiz exacta</li>
               <li><span>Arquitetura</span>x86_64</li>
             </ul>
             <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux/raw/main/BoLinux.img">Baixar imagem</a>
@@ -255,7 +260,8 @@
                   <tr><td><code>raiz/</code></td><td>Conteúdo do sistema raiz: configurações e usuários</td></tr>
                   <tr><td><code>kernel/bolinux.fragmento</code></td><td>Configuração mínima do kernel</td></tr>
                   <tr><td><code>bootloader/syslinux/</code></td><td>Configuração do SYSLINUX</td></tr>
-                  <tr><td><code>linux-7.3.9/</code></td><td>Código-fonte do kernel, não modificado</td></tr>
+                  <tr><td><code>UltraFS/</code></td><td>Sistema de arquivos próprio: núcleo, ferramentas, driver do kernel, testes e documentação</td></tr>
+                  <tr><td><code>linux-7.3.9/</code></td><td>Código-fonte do kernel, com o driver do UltraFS integrado na compilação</td></tr>
                 </tbody>
               </table>
             </div>

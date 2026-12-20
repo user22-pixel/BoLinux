@@ -51,5 +51,11 @@ int cmd_boinstall(int argc, char **argv)
     if (waitpid(pid, &estado, 0) < 0)
         return 1;
 
+    /* O instalador devolve o terminal ao modo normal e limpa a tela; mostra
+     * de novo a identificação do BoLinux para o prompt não ficar sozinho. */
+    printf("\033[H\033[2J");
+    exibir_identificacao();
+    fflush(stdout);
+
     return WIFEXITED(estado) ? WEXITSTATUS(estado) : 1;
 }

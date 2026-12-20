@@ -422,3 +422,5 @@ config IO_WQ
 	bool
 
 endmenu
+
+source "fs/ultrafs/Kconfig"

@@ -2,7 +2,7 @@
 #
 # Este arquivo é mesclado sobre "make tinyconfig" e depois resolvido com
 # "make olddefconfig". Ele descreve apenas o necessário para o BoLinux v0.1:
-# console serial e de vídeo, disco IDE com raiz FAT32, /proc, /dev, ACPI e ELF.
+# console serial e de vídeo, disco IDE com raiz UltraFS, /proc, /dev, ACPI e ELF.
 #
 # Documentação: wiki/compilacao.md
 
@@ -40,12 +40,12 @@ CONFIG_INPUT_MOUSE=y
 CONFIG_MOUSE_PS2=y
 CONFIG_INPUT_MOUSEDEV=y
 
-# Sem initramfs: o sistema raiz está diretamente na imagem FAT32.
+# Sem initramfs: o sistema raiz está diretamente na imagem UltraFS.
 CONFIG_BLK_DEV_INITRD=n
 CONFIG_BINFMT_ELF=y
 CONFIG_BINFMT_SCRIPT=y
 
-# Disco rígido do QEMU (IDE) e raiz FAT32
+# Disco rígido do QEMU (IDE) e raiz UltraFS
 CONFIG_BLOCK=y
 CONFIG_ATA=y
 CONFIG_ATA_PIIX=y
@@ -53,6 +53,7 @@ CONFIG_ATA_PIIX=y
 CONFIG_SATA_AHCI=y
 CONFIG_SCSI=y
 CONFIG_BLK_DEV_SD=y
+# FAT continua necessário só para a área de boot lida pelo SYSLINUX.
 CONFIG_VFAT_FS=y
 CONFIG_NLS=y
 CONFIG_NLS_CODEPAGE_437=y
@@ -117,6 +118,9 @@ CONFIG_SIGNALFD=y
 CONFIG_EVENTFD=y
 CONFIG_TIMERFD=y
 CONFIG_POSIX_TIMERS=y
+
+# UltraFS: sistema de arquivos nativo do BoLinux (raiz do sistema).
+CONFIG_ULTRAFS_FS=y
 
 # Identidade da distribuição no kernel
 CONFIG_LOCALVERSION="-BoLinux"

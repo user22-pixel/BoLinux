@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # BoLinux - script de compilação completo.
 #
-# Compila o kernel Linux já presente no projeto, compila as bibliotecas do
-# sistema (lib*.bib), o init, o shell e os demais programas, monta o sistema
-# raiz em forma natural de diretórios e arquivos, copia tudo para a imagem
-# FAT e cria a imagem inicializável BoLinux.img pronta para o QEMU. Sem
-# initramfs: o kernel monta a própria imagem como raiz.
+# Compila o kernel Linux já presente no projeto (com o UltraFS embutido),
+# compila as bibliotecas do sistema (lib*.bib), o init, o shell e os demais
+# programas, monta o sistema raiz em forma natural de diretórios e arquivos e
+# cria a imagem inicializável BoLinux.img pronta para o QEMU. Sem initramfs:
+# o kernel monta a própria imagem como raiz.
+#
+# A imagem tem duas áreas na mesma unidade, sem tabela de partições:
+#   1. área FAT16 de boot (o SYSLINUX só entende sistemas conhecidos);
+#   2. raiz UltraFS com todo o sistema, do tamanho exato do conteúdo.
+# O kernel monta o UltraFS com "offset=" apontando para o início da área 2.
 #
 # Uso: sudo ./compilar.sh
 # Documentação: wiki/compilacao.md
@@ -22,6 +27,9 @@ VMLINUZ="$SAIDA_KERNEL/arch/x86/boot/bzImage"
 IMAGEM="$RAIZ/BoLinux.img"
 IMAGEM_TMP="$SAIDA/BoLinux.img"
 PONTO_MONTAGEM="$SAIDA/montagem"
+DIR_ULTRAFS="$RAIZ/UltraFS"
+# Tamanho da área FAT de boot (SYSLINUX + kernel). O UltraFS começa depois.
+AREA_BOOT=$((16 * 1024 * 1024))
 
 # ---------------------------------------------------------------------------
 # Mensagens
@@ -38,7 +46,7 @@ verificar_dependencias() {
     local faltando=()
     local ferramenta
 
-    for ferramenta in gcc make ld mkfs.vfat losetup mount umount syslinux dd find; do
+    for ferramenta in gcc make ld ar mkfs.vfat losetup mount umount syslinux dd find; do
         if ! command -v "$ferramenta" >/dev/null 2>&1; then
             faltando+=("$ferramenta")
         fi
@@ -71,6 +79,17 @@ verificar_dependencias() {
         echo "Execute: sudo ./compilar.sh"
         exit 1
     fi
+}
+
+# ---------------------------------------------------------------------------
+# UltraFS (sistema de arquivos próprio)
+# ---------------------------------------------------------------------------
+compilar_ultrafs() {
+    info "Compilando o UltraFS (núcleo e ferramentas)..."
+
+    make -C "$DIR_ULTRAFS" -j"$(nproc)" >/dev/null
+
+    ok "UltraFS compilado: $DIR_ULTRAFS/bin"
 }
 
 # ---------------------------------------------------------------------------
@@ -119,6 +138,14 @@ compilar_programas() {
         echo "};"
         echo "static const unsigned int mbr_bin_len = sizeof(mbr_bin);"
     } > "$gerado/mbr_bin.h"
+
+    # Deslocamento do UltraFS dentro da imagem (início depois da área FAT).
+    {
+        echo "/* Gerado por compilar.sh. Não edite. */"
+        echo "#ifndef BOLINUX_DESLOCAMENTO_IMAGEM"
+        echo "#define BOLINUX_DESLOCAMENTO_IMAGEM ${AREA_BOOT}ULL"
+        echo "#endif"
+    } > "$gerado/deslocamento.h"
 
     # Bibliotecas do sistema, todas com a extensão própria .bib e
     # carregadas em tempo de execução pelo carregador em /bib:
@@ -241,8 +268,16 @@ compilar_programas() {
         -o "$ARVORE/programas/rodamouse" \
         "$RAIZ/sistema/rodamouse/rodamouse.c"
 
+    # Ferramenta do UltraFS usada pelo instalador para crescer o sistema de
+    # arquivos até o tamanho real do disco de destino.
+    gcc "${ligar[@]}" "${inc[@]}" -I"$DIR_ULTRAFS/include" -I"$gerado" \
+        -o "$ARVORE/programas/ultrafs-expandir" \
+        "$DIR_ULTRAFS/ferramentas/ultrafs-expandir.c" \
+        "$DIR_ULTRAFS/build/libultrafs.a"
+
     strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra" \
-        "$ARVORE/programas/boinstall" "$ARVORE/programas/rodamouse"
+        "$ARVORE/programas/boinstall" "$ARVORE/programas/rodamouse" \
+        "$ARVORE/programas/ultrafs-expandir"
     ok "Bibliotecas e programas compilados."
 }
 
@@ -291,69 +326,74 @@ gerar_imagem() {
     info "Criando a imagem de disco BoLinux.img..."
 
     local modulos_syslinux="/usr/lib/syslinux/modules/bios"
-    local conteudo="$SAIDA/conteudo"
+    local boot="$SAIDA/boot.img"
+    local raiz="$SAIDA/raiz.ufs"
 
     mkdir -p "$SAIDA" "$PONTO_MONTAGEM"
 
-    # 1. Junta todo o conteúdo da imagem em um diretório.
-    rm -rf "$conteudo"
-    mkdir -p "$conteudo/inicio" "$conteudo/syslinux"
-    cp -a "$ARVORE/." "$conteudo/"
-    cp "$VMLINUZ" "$conteudo/inicio/vmlinuz"
-    cp "$RAIZ/bootloader/syslinux/syslinux.cfg" "$conteudo/syslinux/syslinux.cfg"
-    cp "$modulos_syslinux/menu.c32" "$modulos_syslinux/libutil.c32" "$conteudo/syslinux/"
+    # 1. Área FAT16 de boot: só o kernel, a configuração e os módulos do
+    #    SYSLINUX (o carregador não entende o UltraFS).
+    rm -f "$boot"
+    dd if=/dev/zero of="$boot" bs=1M count=$((AREA_BOOT / (1024 * 1024))) \
+        conv=sparse status=none
 
-    # 2. O tamanho da imagem é o tamanho real do conteúdo mais uma margem para
-    #    os arquivos do SYSLINUX (ldlinux.sys/ldlinux.c32) e a estrutura FAT.
-    #    Mínimo de 32 MiB: o instalador clona esta imagem, então o sistema
-    #    instalado herda o espaço (é nele que os pacotes baixados cabem).
-    local bytes
-    bytes="$(du -sb "$conteudo" | cut -f1)"
-    local margem=$((2 * 1024 * 1024))
-    local minimo=$((32 * 1024 * 1024))
-    local total=$((bytes + margem))
-    (( total < minimo )) && total=$minimo
-    local megabytes=$(( (total + 1024 * 1024 - 1) / (1024 * 1024) ))
+    LIMPAR_LOOP="$(losetup --find --show "$boot")"
 
-    dd if=/dev/zero of="$IMAGEM_TMP" bs=1M count="$megabytes" conv=sparse status=none
-
-    # A imagem é um FAT puro, sem tabela de partições. Assim ela pode ser
-    # montada diretamente por qualquer gerenciador de arquivos (o udevil do
-    # Puppy, por exemplo, passa uid=/gid= - opções que o FAT aceita e que
-    # sistemas de arquivos Linux como ext2/ext4/btrfs rejeitam), e também
-    # inicializada como um disco comum pelo QEMU.
-    LIMPAR_LOOP="$(losetup --find --show "$IMAGEM_TMP")"
-
-    # FAT16 com a geometria escolhida pelo tamanho da imagem.
     mkfs.vfat -F 16 -n BOLINUX "$LIMPAR_LOOP" >/dev/null
 
     mount "$LIMPAR_LOOP" "$PONTO_MONTAGEM"
     LIMPAR_MONTAGEM=1
 
-    # O sistema raiz inteiro fica na imagem, em diretórios e arquivos comuns.
-    cp -a "$conteudo/." "$PONTO_MONTAGEM/"
+    mkdir -p "$PONTO_MONTAGEM/inicio" "$PONTO_MONTAGEM/syslinux"
+    cp "$VMLINUZ" "$PONTO_MONTAGEM/inicio/vmlinuz"
+    cp "$RAIZ/bootloader/syslinux/syslinux.cfg" "$PONTO_MONTAGEM/syslinux/syslinux.cfg"
+    cp "$modulos_syslinux/menu.c32" "$modulos_syslinux/libutil.c32" \
+        "$PONTO_MONTAGEM/syslinux/"
 
     sync
     "$UMOUNT" "$PONTO_MONTAGEM"
     LIMPAR_MONTAGEM=0
 
-    info "Instalando o SYSLINUX na imagem..."
+    info "Instalando o SYSLINUX na área de boot..."
     syslinux --install "$LIMPAR_LOOP"
 
     losetup -d "$LIMPAR_LOOP" 2>/dev/null || true
     LIMPAR_LOOP=""
 
+    # 2. Raiz UltraFS com todo o sistema. O kernel também é colocado em
+    #    /inicio dentro da raiz: o menu do instalador procura kernels ali
+    #    (a área FAT de boot não faz parte da raiz montada). A área é criada
+    #    com folga para a cópia e depois recortada para o tamanho exato
+    #    usado: a imagem final não reserva espaço vazio.
+    mkdir -p "$ARVORE/inicio"
+    cp "$VMLINUZ" "$ARVORE/inicio/vmlinuz"
+
+    rm -f "$raiz"
+    local bytes
+    bytes="$(du -sb "$ARVORE" | cut -f1)"
+    local blocos=$(( (bytes + bytes / 2 + 8 * 1024 * 1024 + 4095) / 4096 ))
+    truncate -s $((blocos * 4096)) "$raiz"
+
+    "$DIR_ULTRAFS/bin/mkfs.ultrafs" -q -L BOLINUX "$raiz"
+    "$DIR_ULTRAFS/bin/ultrafs" popular "$raiz" "$ARVORE" /
+    "$DIR_ULTRAFS/bin/ultrafs-expandir" --exato "$raiz" >/dev/null
+
+    # 3. Junta as duas áreas: boot FAT + raiz UltraFS.
+    cat "$boot" "$raiz" > "$IMAGEM_TMP"
+    rm -f "$boot" "$raiz"
+
     mv -f "$IMAGEM_TMP" "$IMAGEM"
 
-    ok "Imagem criada: $IMAGEM"
+    ok "Imagem criada: $IMAGEM ($(( $(stat -c %s "$IMAGEM") / 1024 )) KiB)"
 }
 
 # ---------------------------------------------------------------------------
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.1 Build 0.8.2026 - compilação"
+    info "BoLinux v0.1 Build 0.9.2026 - compilação"
     verificar_dependencias
+    compilar_ultrafs
     montar_arvore
     compilar_kernel
     gerar_imagem

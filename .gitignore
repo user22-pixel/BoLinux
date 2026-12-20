@@ -2,3 +2,6 @@ wiki/
 archinstall-master/
 /BoLinux-Gerenciador-de-Pacotes/
 futuro.txt
+UltraFS/bin/
+UltraFS/build/
+linux-7.3.9/fs/ultrafs/
