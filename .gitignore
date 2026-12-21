@@ -2,11 +2,4 @@ wiki/
 archinstall-master/
 /BoLinux-Gerenciador-de-Pacotes/
 futuro.txt
-UltraFS/bin/
-UltraFS/build/
-linux-7.3.9/fs/ultrafs/
-BoIniciar/bin/
-BoIniciar/build/
-BoIniciar/testes/build/
-build/OVMF_VARS.fd
-build/integracao/
+disco-instalacao.img

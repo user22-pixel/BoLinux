@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # BoLinux - gera os pacotes .bop do sistema e o índice assinado do repositório.
 #
-# O sistema compilado em build/arvore é dividido em pacotes reais por
-# componente (kernel, bootloader, base, shell, gráfico, instalador e rede).
-# Cada pacote tem o seu manifesto, é publicado em build/repositorio/ e o
+# O sistema compilado em build/arvore é empacotado como um único pacote
+# geral (bolinux), com todos os componentes juntos (kernel, bootloader,
+# base, shell, gráfico, instalador e rede).
+# O pacote tem o seu manifesto, é publicado em build/repositorio/ e o
 # índice é assinado com a chave privada do repositório. O índice lista TODOS
 # os pacotes do repositório (os novos e os já publicados, sem limite), pois
 # os pacotes são baixados exclusivamente pela internet - nada de pacote
@@ -28,10 +29,16 @@ info() { printf '\033[1;34m[BoLinux]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[ OK ]\033[0m %s\n' "$*"; }
 erro() { printf '\033[1;31m[ERRO]\033[0m %s\n' "$*" >&2; }
 
+source "$RAIZ/verificar-atualizado.sh"
+
 if [[ ! -d "$ARVORE" ]]; then
     erro "Sistema compilado não encontrado em $ARVORE. Execute ./compilar.sh primeiro."
     exit 1
 fi
+
+# Nunca empacotar conteúdo velho: o sistema compilado tem que ser o mais
+# novo que as fontes (o marcador é gravado ao fim de cada compilação).
+verificar_sistema_atualizado
 if [[ ! -d "$GERENCIADOR" ]]; then
     erro "BoLinux-Gerenciador-de-Pacotes não encontrado em $GERENCIADOR."
     exit 1
@@ -113,62 +120,26 @@ gerar() {
 rm -rf "$REPOSITORIO"
 mkdir -p "$REPOSITORIO"
 
-gerar bolinux-nucleo \
-    "Kernel Linux 7.3.9-BoLinux" "" "kernel" <<'FIM'
-inicio/vmlinuz
-FIM
+# Lista os arquivos do sistema compilado que entram no pacote (um por linha).
+# O marcador do modo ao vivo é da imagem, não do sistema: nunca vai para o
+# pacote - instalado num disco, ele faria o sistema subir em modo ao vivo.
+listar_sistema() {
+    (cd "$ARVORE" && find . -type f ! -path './inicio/ao-vivo' -printf '%P\n' | sort)
+}
 
-gerar bolinux-boot \
-    "Bootloader BoIniciar (UEFI) e configuração do menu" "" "bootloader" <<'FIM'
-inicio/BoIniciar.efi
-inicio/boiniciar.conf
-FIM
+gerar bolinux \
+    "Sistema BoLinux completo (build $BUILD)" "" \
+    "kernel bootloader sistema-base shell grafico instalador rede pacotes" \
+    < <(listar_sistema)
 
-gerar bolinux-base \
-    "Sistema base: init, carregador dinâmico, libc e identidade BoLinux" \
-    "" "sistema-base" <<'FIM'
-iniciar
-bib/carregador.bib
-bib/libc.so.6
-bib/libbo.bib
-bib/libterminal.bib
-programas/rodamouse
-configuracoes/usuarios
-configuracoes/rede
-FIM
-
-gerar bolinux-bolsh \
-    "Shell interativo bolsh" "bolinux-base >= $VERSAO" "shell" <<'FIM'
-programas/bolsh
-bib/libbolsh.bib
-FIM
-
-gerar bolinux-sergra \
-    "Servidor gráfico sergra" "bolinux-bolsh >= $VERSAO" "grafico" <<'FIM'
-programas/sergra
-bib/libgrafica.bib
-FIM
-
-gerar bolinux-boinstall \
-    "Instalador boinstall e expansão do UltraFS" \
-    "bolinux-base >= $VERSAO" "instalador" <<'FIM'
-programas/boinstall
-programas/ultrafs-expandir
-bib/libdisco.bib
-FIM
-
-gerar bolinux-rede \
-    "Rede, HTTPS e pacotes .bop" "bolinux-base >= $VERSAO" "rede pacotes" <<'FIM'
-bib/librede.bib
-bib/libpacote.bib
-bib/libssl.so.3
-bib/libcrypto.so.3
-bib/libz.so.1
-bib/libzstd.so.1
-configuracoes/catalogo.bop
-configuracoes/principal.publica.pem
-configuracoes/ca-certificados.pem
-FIM
+# Garantia: o pacote contém TODOS os arquivos do sistema compilado.
+total_arvore="$(listar_sistema | wc -l)"
+total_pacote="$(grep -c '^\[arquivo\]' "$ESTAGIO/bolinux/PACOTE")"
+if [[ "$total_arvore" -ne "$total_pacote" ]]; then
+    erro "Pacote incompleto: $total_pacote de $total_arvore arquivo(s)."
+    exit 1
+fi
+ok "Pacote completo: $total_pacote arquivo(s) do sistema."
 
 # O índice lista todos os pacotes do repositório: além dos recém-gerados,
 # os que já estão publicados em releases/ (histórico de builds).

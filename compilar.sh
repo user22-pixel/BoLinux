@@ -24,6 +24,7 @@ ARVORE="$SAIDA/arvore"
 VMLINUZ="$SAIDA_KERNEL/arch/x86/boot/bzImage"
 IMAGEM="$RAIZ/BoLinux.img"
 IMAGEM_TMP="$SAIDA/BoLinux.img"
+MARCADOR="$SAIDA/.compilado"
 DIR_ULTRAFS="$RAIZ/UltraFS"
 DIR_BOINICIAR="$RAIZ/BoIniciar"
 
@@ -343,13 +344,20 @@ EOF
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.2 Build 0.11.2026 - compilação"
+    info "BoLinux v0.2 Build 0.12.2026 - compilação"
+
+    # O marcador só existe após uma compilação concluída: gerar-pacotes.sh e
+    # rodar.sh o usam para garantir que nada antigo seja empacotado ou usado.
+    rm -f "$MARCADOR"
+
     verificar_dependencias
     compilar_ultrafs
     montar_arvore
     compilar_kernel
     compilar_boiniciar
     gerar_imagem
+
+    date -u +%Y-%m-%dT%H:%M:%SZ > "$MARCADOR"
 
     echo
     ok "Compilação concluída com sucesso!"

@@ -394,6 +394,46 @@ static void descartar(Coleta *coleta)
     coleta->capacidade = 0;
 }
 
+/* Compara números pontuados ("0.12.2026"): > 0 se a for maior que b. */
+static int comparar_numeros(const char *a, const char *b)
+{
+    for (;;) {
+        char *fim_a;
+        char *fim_b;
+        unsigned long na = strtoul(a, &fim_a, 10);
+        unsigned long nb = strtoul(b, &fim_b, 10);
+
+        if (na != nb)
+            return na < nb ? -1 : 1;
+
+        while (*fim_a != '\0' && (*fim_a < '0' || *fim_a > '9'))
+            fim_a++;
+        while (*fim_b != '\0' && (*fim_b < '0' || *fim_b > '9'))
+            fim_b++;
+        if (*fim_a == '\0' || *fim_b == '\0')
+            return *fim_a == '\0' && *fim_b == '\0' ? 0 : (*fim_a == '\0' ? -1 : 1);
+        a = fim_a;
+        b = fim_b;
+    }
+}
+
+/* Ordem da listagem (e dos números do "bop instalar"): o mais novo é o 1. */
+static int comparar_itens(const void *a, const void *b)
+{
+    const Item *ia = a;
+    const Item *ib = b;
+    int nome = strcmp(ia->pacote.nome, ib->pacote.nome);
+
+    if (nome != 0)
+        return nome;
+
+    int versao = comparar_numeros(ib->pacote.versao, ia->pacote.versao);
+    if (versao != 0)
+        return versao;
+
+    return comparar_numeros(ib->pacote.build, ia->pacote.build);
+}
+
 static int carregar(Repositorio *repo, Coleta *coleta, char *erro, size_t tamanho_erro)
 {
     if (ler_catalogo(repo) != 0) {
@@ -410,6 +450,9 @@ static int carregar(Repositorio *repo, Coleta *coleta, char *erro, size_t tamanh
         snprintf(erro, tamanho_erro, "nenhum pacote encontrado no índice");
         return -1;
     }
+
+    /* Mesmo que o índice venha fora de ordem: o mais novo é sempre o 1. */
+    qsort(coleta->itens, (size_t)coleta->total, sizeof(Item), comparar_itens);
 
     return 0;
 }
@@ -440,9 +483,9 @@ static int listar(void)
         const Item *item = &coleta.itens[i];
 
         /* Só o essencial na linha: número, nome, versão, build e descrição.
-         * A build identifica o pacote gerado (ex.: 0.11.2026); arquitetura e
+         * A build identifica o pacote gerado (ex.: 0.12.2026); arquitetura e
          * data aparecem na confirmação do "bop instalar". */
-        char build[24];
+        char build[sizeof(item->pacote.build) + 8]; /* "build " + valor */
         if (item->pacote.build[0] != '\0')
             snprintf(build, sizeof build, "build %s", item->pacote.build);
         else

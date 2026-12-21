@@ -17,12 +17,15 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGEM="$RAIZ/BoLinux.img"
 BOINICIAR="$RAIZ/BoIniciar/bin/BoIniciar.efi"
 
+source "$RAIZ/verificar-atualizado.sh"
+avisar_sistema_desatualizado
+
 # Segundo disco do QEMU, destinado à instalação pelo boinstall.
 # IMPORTANTE: se o arquivo já existe, ele NUNCA é apagado, recriado ou
 # redimensionado - o sistema instalado nele sobrevive entre execuções.
 DISCO_EXTRA="$RAIZ/disco-instalacao.img"
 if [[ ! -f "$DISCO_EXTRA" ]]; then
-    truncate -s 64M "$DISCO_EXTRA"
+    truncate -s 1G "$DISCO_EXTRA"
 fi
 
 # Firmware UEFI (OVMF) e cópia gravável da NVRAM.

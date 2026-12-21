@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.2 Build 0.11.2026** - distribuição Linux independente,
+**BoLinux v0.2 Build 0.12.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -77,9 +77,9 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - Repositórios acessados pela internet: o `bop listar`/`bop instalar`
   baixam o índice assinado e os pacotes do repositório (com retomada de
   downloads interrompidos e reaproveitamento do cache em `/cache` sem
-  rede), sem pacote embutido na imagem; o sistema é publicado em pacotes
-  por componente (kernel, bootloader, base, shell, gráfico, instalador e
-  rede), gerados pelo `gerar-pacotes.sh`
+  rede), sem pacote embutido na imagem; o sistema é publicado em um único
+  pacote geral (`bolinux`, com kernel, bootloader, base, shell, gráfico,
+  instalador e rede juntos), gerado pelo `gerar-pacotes.sh`
 - Kernel Linux `7.3.9-BoLinux` mínimo (sem módulos), com o driver do
   UltraFS embutido
 - Sistema raiz diretamente na imagem, em diretórios e arquivos comuns
@@ -110,6 +110,7 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 | --- | --- |
 | `compilar.sh` | Compila tudo e gera `BoLinux.img` (disco UEFI: ESP + UltraFS; serve para QEMU e pendrive). |
 | `rodar.sh` | Executa no QEMU (terminal serial ou `--janela`) com `BoLinux.img` e o disco de instalação. |
+| `verificar-atualizado.sh` | Confere se o sistema compilado está mais novo que as fontes (usado por `gerar-pacotes.sh` e `rodar.sh`). |
 | `sistema/` | Código do init, do shell `bolsh`, do servidor gráfico `sergra`, do instalador `boinstall`, das bibliotecas do sistema (incluindo rede e pacotes `.bop`) e do carregador. |
 | `raiz/` | Conteúdo do sistema raiz (configurações e usuários). |
 | `kernel/bolinux.fragmento` | Configuração mínima do kernel. |

@@ -114,6 +114,9 @@ static int ultrafs_write_inode(struct inode *inode, struct writeback_control *wb
         dados.uid = ufs_le32((uint32_t)i_uid_read(inode));
         dados.gid = ufs_le32((uint32_t)i_gid_read(inode));
         dados.ligacoes = ufs_le32((uint32_t)inode->i_nlink);
+        /* O tamanho vive no inode do UltraFS: sem gravá-lo aqui, o conteúdo
+         * escrito some depois de reiniciar (o arquivo reaparece vazio). */
+        dados.tamanho = ufs_le64((uint64_t)inode->i_size);
         dados.atime = ufs_le64((uint64_t)inode_get_atime_sec(inode));
         dados.mtime = ufs_le64((uint64_t)inode_get_mtime_sec(inode));
         dados.ctime = ufs_le64((uint64_t)inode_get_ctime_sec(inode));
@@ -141,6 +144,12 @@ static int ultrafs_sync_inode_metadata(struct inode *inode,
 {
     struct ultrafs_sb_info *info = ufs_sb(inode->i_sb);
     int resultado;
+
+    /* Primeiro grava os metadados do inode (inclusive o tamanho), depois
+     * descarrega o volume: o fsync só é confiável nessa ordem. */
+    resultado = ultrafs_write_inode(inode, wbc);
+    if (resultado != 0)
+        return resultado;
 
     mutex_lock(&info->trava);
     resultado = ufs_volume_sincronizar(&info->volume);

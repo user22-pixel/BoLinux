@@ -1,0 +1,126 @@
+formato = 1
+
+[pacote]
+nome = bolinux
+versao = 0.2
+build = 0.12.2026
+arquitetura = x86_64
+descricao = Sistema BoLinux completo (build 0.12.2026)
+data = 2026-12-21T00:27:57Z
+fornece = kernel
+fornece = bootloader
+fornece = sistema-base
+fornece = shell
+fornece = grafico
+fornece = instalador
+fornece = rede
+fornece = pacotes
+
+[arquivo]
+caminho = bib/carregador.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libbo.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libbolsh.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libcrypto.so.3
+modo = 0644
+
+[arquivo]
+caminho = bib/libc.so.6
+modo = 0755
+
+[arquivo]
+caminho = bib/libdisco.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libgrafica.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libpacote.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/librede.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libssl.so.3
+modo = 0644
+
+[arquivo]
+caminho = bib/libterminal.bib
+modo = 0755
+
+[arquivo]
+caminho = bib/libz.so.1
+modo = 0644
+
+[arquivo]
+caminho = bib/libzstd.so.1
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/ca-certificados.pem
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/catalogo.bop
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/principal.publica.pem
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/rede
+modo = 0644
+
+[arquivo]
+caminho = configuracoes/usuarios
+modo = 0644
+
+[arquivo]
+caminho = iniciar
+modo = 0755
+
+[arquivo]
+caminho = inicio/boiniciar.conf
+modo = 0644
+
+[arquivo]
+caminho = inicio/BoIniciar.efi
+modo = 0755
+
+[arquivo]
+caminho = inicio/vmlinuz
+modo = 0644
+
+[arquivo]
+caminho = programas/boinstall
+modo = 0755
+
+[arquivo]
+caminho = programas/bolsh
+modo = 0755
+
+[arquivo]
+caminho = programas/rodamouse
+modo = 0755
+
+[arquivo]
+caminho = programas/sergra
+modo = 0755
+
+[arquivo]
+caminho = programas/ultrafs-expandir
+modo = 0755
+
