@@ -17,14 +17,14 @@ CONFIG_PRINTK=y
 CONFIG_TTY=y
 CONFIG_VT=y
 CONFIG_VT_CONSOLE=y
-CONFIG_VGA_CONSOLE=y
+# Sem console de texto VGA: o vídeo é só o framebuffer da UEFI (abaixo).
+# CONFIG_VGA_CONSOLE is not set
+# Sem acesso direto a hardware legado: nenhum programa usa portas de I/O
+# nem /dev/mem (a tela é o framebuffer da UEFI).
+# CONFIG_X86_IOPL_IOPERM is not set
+# CONFIG_DEVMEM is not set
 CONFIG_SERIAL_8250=y
 CONFIG_SERIAL_8250_CONSOLE=y
-
-# Tela gráfica do sergra: acesso às portas de I/O e à memória de vídeo
-CONFIG_X86_IOPL_IOPERM=y
-CONFIG_DEVMEM=y
-CONFIG_STRICT_DEVMEM=n
 
 # Teclado do console de vídeo
 CONFIG_INPUT=y
@@ -53,6 +53,8 @@ CONFIG_EFI_STUB=y
 # texto VGA no firmware UEFI.
 CONFIG_FB=y
 CONFIG_FB_EFI=y
+# Nada de framebuffer VESA/BIOS: só o da UEFI.
+# CONFIG_FB_VESA is not set
 CONFIG_FRAMEBUFFER_CONSOLE=y
 CONFIG_FONT_8x16=y
 

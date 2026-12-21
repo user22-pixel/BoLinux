@@ -1,6 +1,6 @@
 /* BoLinux - boinstall: instalação do sistema no disco.
  *
- * Etapas: grava a MBR com uma partição Linux, clona o disco do sistema ao
+ * Etapas: grava a GPT (ESP + sistema) e clona o disco do sistema ao
  * vivo (BoLinux.img, montado somente leitura em /imagem) para a partição,
  * ajusta a configuração do BoIniciar instalado (root=/dev/sda1, raiz em
  * leitura e escrita), expande o UltraFS até o fim da partição e sincroniza
@@ -259,13 +259,13 @@ int instalar_executar(const ConfiguracaoInstalacao *configuracao, int interativo
            configuracao->disco, tamanho_disco / (1024 * 1024));
 
     sync();
-    etapa("Gravando a tabela de partições (MBR: ESP + sistema)...");
-    if (disco_gravar_mbr_esp(configuracao->disco,
+    etapa("Gravando a tabela de partições (GPT: ESP + sistema)...");
+    if (disco_gravar_gpt_esp(configuracao->disco,
                              configuracao->esp_inicio,
                              configuracao->esp_setores,
                              configuracao->inicio,
                              configuracao->setores) != 0) {
-        falha("não foi possível gravar a MBR");
+        falha("não foi possível gravar a tabela de partições");
         return -1;
     }
 

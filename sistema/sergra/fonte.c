@@ -1,17 +1,12 @@
 /* BoLinux - fonte: caracteres 8x16 desenhados na janela do sergra.
  *
- * Obtém a fonte 8x16 do console de texto do kernel por KDFONTOP. Se o
- * console não responder, lê a fonte direto do plano 2 da memória VGA
- * (onde o console de texto a mantém). Sem nenhuma das duas, desenha um
- * quadrado vazado no lugar de cada caractere, para a janela continuar
- * utilizável.
+ * Obtém a fonte 8x16 do console do kernel por KDFONTOP. Sem ela, desenha
+ * um quadrado vazado no lugar de cada caractere, para a janela continuar
+ * utilizável. Nada de memória VGA: o console do BoLinux é 100% UEFI.
  */
 #define _GNU_SOURCE
-#include <fcntl.h>
 #include <string.h>
-#include <sys/io.h>
 #include <sys/ioctl.h>
-#include <unistd.h>
 
 #include <linux/kd.h>
 
@@ -20,14 +15,6 @@
 
 #define TOTAL_CARACTERES 256
 #define BYTES_POR_CARACTERE 32
-
-/* Memória de texto do VGA: no plano 2 ficam os desenhos da fonte. */
-#define MEMORIA_VGA "/dis/mem"
-#define BASE_TEXTO  0xA0000
-#define PORTA_SEQUENCIADOR      0x3C4
-#define PORTA_SEQUENCIADOR_DADO 0x3C5
-#define REGISTRO_MAPA_MEMORIA  4
-#define MAPA_PLANO_2           0x08 /* bits 2-3 = 10: plano 2 */
 
 static unsigned char tabela[TOTAL_CARACTERES][FONTE_ALTURA];
 
@@ -81,41 +68,9 @@ static int obter_do_console(int fd_console)
     return 0;
 }
 
-/* Reserva: lê a fonte direto do plano 2 da memória VGA. */
-static int obter_da_memoria_vga(void)
-{
-    if (ioperm(PORTA_SEQUENCIADOR, 2, 1) != 0)
-        return -1;
-
-    outb(REGISTRO_MAPA_MEMORIA, PORTA_SEQUENCIADOR);
-    unsigned char anterior = inb(PORTA_SEQUENCIADOR_DADO);
-    outb((anterior & ~0x0C) | MAPA_PLANO_2, PORTA_SEQUENCIADOR_DADO);
-
-    unsigned char dados[TOTAL_CARACTERES * BYTES_POR_CARACTERE];
-    int fd = open(MEMORIA_VGA, O_RDONLY);
-    ssize_t lidos = -1;
-    if (fd >= 0) {
-        lidos = pread(fd, dados, sizeof dados, BASE_TEXTO);
-        close(fd);
-    }
-
-    outb(REGISTRO_MAPA_MEMORIA, PORTA_SEQUENCIADOR);
-    outb(anterior, PORTA_SEQUENCIADOR_DADO);
-
-    if (lidos != (ssize_t)sizeof dados)
-        return -1;
-
-    for (int c = 0; c < TOTAL_CARACTERES; c++)
-        memcpy(tabela[c], dados + c * BYTES_POR_CARACTERE, FONTE_ALTURA);
-
-    return 0;
-}
-
 int fonte_carregar(int fd_console)
 {
     if (obter_do_console(fd_console) == 0)
-        return 0;
-    if (obter_da_memoria_vga() == 0)
         return 0;
 
     usar_fonte_reserva();

@@ -10,21 +10,12 @@
 #include <stddef.h>
 
 #define MAX_DISCOS   16
-#define MAX_PARTICOES 4
 
 typedef struct {
     char nome[32];   /* ex.: "sdb" */
     char caminho[64]; /* ex.: "/dis/sdb" */
     unsigned long long tamanho; /* em bytes */
 } Disco;
-
-typedef struct {
-    int indice;          /* 1..4 */
-    unsigned char status; /* 0x80 = ativa */
-    unsigned char tipo;
-    unsigned int inicio;  /* setor LBA */
-    unsigned int setores;
-} Particao;
 
 /* Lista os discos encontrados em /dis, exceto o disco do sistema em uso. */
 int discos_listar(Disco *lista, int maximo);
@@ -37,22 +28,15 @@ int disco_raiz(char *caminho, size_t tamanho);
 
 unsigned long long disco_tamanho(const char *caminho);
 
-/* Lê as partições primárias das MBR. Retorna a quantidade (ou -1 em erro). */
-int disco_ler_particoes(const char *caminho, Particao *particoes, int maximo);
-
 /* Verifica se o disco (ou alguma partição dele) está montado. */
 int disco_montado(const char *caminho);
 
-/* Grava a MBR com uma partição Linux (UltraFS), sem código de boot. */
-int disco_gravar_mbr(const char *caminho,
-                     unsigned int inicio,
-                     unsigned int setores);
-
-/* Grava a MBR com duas partições, sem código de boot:
- *   1. ESP (FAT, tipo 0xEF) - onde o firmware UEFI carrega
- *      /EFI/BOOT/BOOTX64.EFI;
- *   2. Linux (UltraFS, tipo 0x83) - o sistema lido pelo BoIniciar. */
-int disco_gravar_mbr_esp(const char *caminho,
+/* Grava a tabela GPT com duas partições:
+ *   1. ESP (FAT) - onde o firmware UEFI carrega /EFI/BOOT/BOOTX64.EFI;
+ *   2. Linux (UltraFS) - o sistema lido pelo BoIniciar.
+ * Deixa a MBR protetora exigida pela especificação GPT e reserva os
+ * setores da GPT de reserva no fim do disco. */
+int disco_gravar_gpt_esp(const char *caminho,
                          unsigned int esp_inicio,
                          unsigned int esp_setores,
                          unsigned int sistema_inicio,

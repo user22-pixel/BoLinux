@@ -132,8 +132,8 @@ compilar_programas() {
     # carregadas em tempo de execução pelo carregador em /bib:
     #   libbo.bib        identidade da distribuição
     #   libterminal.bib  modo bruto e leitura de teclas
-    #   libgrafica.bib   modo gráfico VGA/Bochs VBE
-    #   libdisco.bib     discos, MBR e partições
+    #   libgrafica.bib   tela gráfica pelo framebuffer da UEFI
+    #   libdisco.bib     discos, GPT e partições
     #   libbolsh.bib     tabela e comandos internos do shell
     local bib=(-shared -fPIC -O2 -Wall -Wextra -Wl,-rpath,/bib)
 
@@ -320,19 +320,19 @@ gerar_imagem() {
     "$DIR_ULTRAFS/bin/ultrafs" popular "$raiz" "$ARVORE" /
     "$DIR_ULTRAFS/bin/ultrafs-expandir" --exato "$raiz" >/dev/null
 
-    # 4. A imagem é um disco UEFI completo: MBR com a ESP (carregada pelo
+    # 4. A imagem é um disco UEFI completo: GPT com a ESP (carregada pelo
     #    firmware) e o UltraFS ao lado. Serve tanto para o QEMU quanto para
     #    dd em pendrive/hardware real - o BoIniciar acha o UltraFS na
     #    segunda partição e o kernel usa root=PARTUUID.
-    local inicio_esp=2048 setores_esp=32768
+    local inicio_esp=2048 setores_esp=32768 setores_gpt=34
     local inicio_sistema=$((inicio_esp + setores_esp))
     local setores_sistema=$(( ($(stat -c %s "$raiz") + 511) / 512 ))
     rm -f "$IMAGEM"
-    truncate -s $(( (inicio_sistema + setores_sistema) * 512 )) "$IMAGEM"
+    truncate -s $(( (inicio_sistema + setores_sistema + setores_gpt) * 512 )) "$IMAGEM"
     sfdisk "$IMAGEM" >/dev/null <<EOF
-label: dos
-start=$inicio_esp, size=$setores_esp, type=ef
-start=$inicio_sistema, size=$setores_sistema, type=83
+label: gpt
+start=$inicio_esp, size=$setores_esp, type=U
+start=$inicio_sistema, size=$setores_sistema, type=L
 EOF
     dd if="$esp" of="$IMAGEM" bs=512 seek=$inicio_esp conv=notrunc status=none
     dd if="$raiz" of="$IMAGEM" bs=512 seek=$inicio_sistema conv=notrunc status=none
@@ -344,7 +344,7 @@ EOF
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.2 Build 0.12.2026 - compilação"
+    info "BoLinux v0.2 Build 0.13.2026 - compilação"
 
     # O marcador só existe após uma compilação concluída: gerar-pacotes.sh e
     # rodar.sh o usam para garantir que nada antigo seja empacotado ou usado.

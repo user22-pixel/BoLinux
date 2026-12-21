@@ -1,4 +1,6 @@
-/* BoLinux - gráfica: modo gráfico VGA com Bochs VBE (libgrafica.bib).
+/* BoLinux - gráfica: tela gráfica do sergra (libgrafica.bib).
+ *
+ * Usa o framebuffer que o firmware UEFI deixa pronto (/dev/fb0, efifb).
  *
  * Biblioteca do sistema, instalada em /bib/libgrafica.bib dentro do
  * BoLinux.img. Usada pelo servidor gráfico sergra.
@@ -10,10 +12,12 @@
 #define GRAFICA_BRANCO 0xFFFFFFu
 #define GRAFICA_PRETO  0x000000u
 
-/* Liga o modo gráfico (1366x768x32) pelo Bochs VBE. Retorna 0 em sucesso. */
+/* Liga a tela gráfica pelo framebuffer da UEFI (/dev/fb0). Retorna 0 em
+ * sucesso. */
 int grafica_ligar(void);
 
-/* Volta ao modo texto do console, restaurando os registradores do VGA. */
+/* Encerra a tela gráfica. O console se redesenha sozinho quando o sergra
+ * volta o terminal a KD_TEXT. */
 void grafica_desligar(void);
 
 /* Prepara a área visível para desenho, mapeando o framebuffer, e pinta

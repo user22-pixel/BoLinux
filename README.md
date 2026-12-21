@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.2 Build 0.12.2026** - distribuição Linux independente,
+**BoLinux v0.2 Build 0.13.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -27,7 +27,7 @@ Para sair do QEMU: `Ctrl+A` e depois `X`. Para desligar o BoLinux
 corretamente, digite `desligar` no terminal.
 
 A mesma imagem serve para pendrive ou hardware real (UEFI): ela já é um
-disco com ESP FAT mínima (`/EFI/BOOT/BOOTX64.EFI`) + UltraFS.
+disco GPT com ESP FAT mínima (`/EFI/BOOT/BOOTX64.EFI`) + UltraFS.
 
 ```bash
 # troque /dev/sdX pelo pendrive certo (todo o conteúdo será apagado)
@@ -55,8 +55,7 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 - Inicialização por **UEFI** (firmware OVMF no QEMU), sem BIOS legado
 - **Testado em hardware real**: notebook Samsung 750XGK (Intel Raptor
   Lake-P, disco NVMe), iniciado por pendrive UEFI - boot, menu, kernel e
-  shell no console de vídeo funcionando (o `sergra` gráfico ainda exige
-  VGA/Bochs VBE, disponível só no QEMU)
+  shell no console de vídeo funcionando
 - **BoIniciar** (`BoIniciar/`): bootloader próprio do BoLinux, com o menu
   clássico do SYSLINUX recriado (caixa azul, título, seleção e contagem),
   escrito do zero em C sobre UEFI - sem SYSLINUX e sem outro bootloader
@@ -91,7 +90,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
   (este último só existe dentro da janela gráfica), além de `boinstall` e
   `bop`; histórico de comandos nas setas acima/abaixo e cursor de texto
   nas setas esquerda/direita (Home/End, Delete e Backspace também)
-- `sergra -bolsh`: janela gráfica com o `bolsh` dentro - a janela pode ser
+- `sergra -bolsh`: janela gráfica com o `bolsh` dentro - desenhada no
+  framebuffer da UEFI; a janela pode ser
   movida (arrastando a barra de título) e redimensionada (arrastando o canto
   inferior direito) e o terminal acompanha o tamanho; barra de rolagem
   automática (roda do mouse e Page Up/Down); o botão X pergunta antes de
@@ -150,9 +150,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 
 Sem multiplexação de terminais nem multiusuário; a interface gráfica se
 resume à janela do `sergra` e o shell não tem pipes nem redirecionamento.
-O servidor gráfico `sergra` ainda usa o modo VGA/Bochs VBE do QEMU, que não
-existe no firmware UEFI: no modo UEFI o console funciona pelo framebuffer
-da UEFI e pela serial. O instalador `boinstall` só funciona no sistema ao
+O servidor gráfico `sergra` desenha no framebuffer que o firmware UEFI
+deixa pronto (GOP); o console também funciona pela serial. O instalador `boinstall` só funciona no sistema ao
 vivo (`BoLinux.img`) e cria duas partições no disco: a ESP FAT (16 MiB) com
 `/EFI/BOOT/BOOTX64.EFI` e a partição UltraFS com o sistema (expandida para
 todo o restante do disco). O BoIniciar passa ao kernel o `root=PARTUUID=`

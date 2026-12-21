@@ -1061,6 +1061,12 @@ int main(int argc, char **argv)
     if (grafica_ligar() != 0) {
         printf("sergra: modo gráfico não disponível neste vídeo.\n");
     } else {
+        /* Assume a tela: em KD_GRAPHICS o console para de desenhar
+         * (texto, cursor piscando) enquanto o sergra é dono da tela. Ao
+         * sair, KD_TEXT faz o console se redesenhar do próprio buffer -
+         * no framebuffer da UEFI nada precisa ser salvo. */
+        ioctl(fd_terminal, KDSETMODE, KD_GRAPHICS);
+
         grafica_pintar_preto();
 
         mouse.x = grafica_largura() / 2;
@@ -1096,6 +1102,7 @@ int main(int argc, char **argv)
         bolsh_encerrar();
         grafica_fechar_tela();
         grafica_desligar();
+        ioctl(fd_terminal, KDSETMODE, KD_TEXT);
     }
 
     tcflush(fd_terminal, TCIFLUSH);

@@ -20,6 +20,7 @@
 
 #define INICIO_PARTICAO 2048u   /* 1 MiB */
 #define SETORES_ESP     32768u  /* ESP de 16 MiB: FAT com o BoIniciar.efi */
+#define SETORES_GPT     34u     /* GPT de reserva no fim do disco */
 #define MAXIMO_KERNELS  16
 
 typedef struct {
@@ -90,7 +91,7 @@ static int submenu_disco(EstadoConfiguracao *estado)
     /* A primeira partição (ESP, 16 MiB) é reservada para o bootloader; o
      * restante é dividido entre as opções de tamanho do sistema. */
     unsigned long long setores_disponiveis =
-        disco->tamanho / 512 - INICIO_PARTICAO - SETORES_ESP;
+        disco->tamanho / 512 - INICIO_PARTICAO - SETORES_ESP - SETORES_GPT;
 
     static const unsigned int opcoes_mib[] = { 64, 128, 256, 512 };
     enum { MAXIMO_OPCOES = 6 };
@@ -405,7 +406,8 @@ static int modo_automatico(const char *alvo)
         return 1;
     }
 
-    unsigned long long setores = tamanho / 512 - INICIO_PARTICAO - SETORES_ESP;
+    unsigned long long setores =
+        tamanho / 512 - INICIO_PARTICAO - SETORES_ESP - SETORES_GPT;
     if (setores > 0xFFFFFFFFull)
         setores = 0xFFFFFFFFull;
 
