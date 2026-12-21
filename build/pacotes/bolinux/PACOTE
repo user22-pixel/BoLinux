@@ -3,10 +3,10 @@ formato = 1
 [pacote]
 nome = bolinux
 versao = 0.2
-build = 0.13.2026
+build = 0.14.2026
 arquitetura = x86_64
-descricao = Sistema BoLinux completo (build 0.13.2026)
-data = 2026-12-21T01:49:43Z
+descricao = Sistema BoLinux completo (build 0.14.2026)
+data = 2026-12-21T10:33:16Z
 fornece = kernel
 fornece = bootloader
 fornece = sistema-base

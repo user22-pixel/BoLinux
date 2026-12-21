@@ -344,7 +344,7 @@ EOF
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.2 Build 0.13.2026 - compilação"
+    info "BoLinux v0.2 Build 0.14.2026 - compilação"
 
     # O marcador só existe após uma compilação concluída: gerar-pacotes.sh e
     # rodar.sh o usam para garantir que nada antigo seja empacotado ou usado.

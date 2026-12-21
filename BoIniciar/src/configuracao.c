@@ -8,7 +8,7 @@
  *   menu   = sim
  *
  *   [entrada]
- *   rotulo     = BoLinux v0.2 Build 0.13.2026
+ *   rotulo     = BoLinux v0.2 Build 0.14.2026
  *   desativada = sim
  *
  *   [entrada]

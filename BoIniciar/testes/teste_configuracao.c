@@ -26,7 +26,7 @@ int main(void)
         "menu = sim\n"
         "\n"
         "[entrada]\n"
-        "rotulo = BoLinux v0.2 Build 0.13.2026\n"
+        "rotulo = BoLinux v0.2 Build 0.14.2026\n"
         "desativada = sim\n"
         "\n"
         "[entrada]\n"
@@ -45,7 +45,7 @@ int main(void)
     VERIFICAR(config.mostrar_menu == 1, "menu visível");
     VERIFICAR(config.quantidade == 2, "duas entradas");
     VERIFICAR(strcmp(config.entradas[0].rotulo,
-                     "BoLinux v0.2 Build 0.13.2026") == 0,
+                     "BoLinux v0.2 Build 0.14.2026") == 0,
               "rótulo da primeira entrada");
     VERIFICAR(config.entradas[0].desativada == 1, "primeira desativada");
     VERIFICAR(config.entradas[1].oculta == 1, "segunda oculta");

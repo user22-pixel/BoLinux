@@ -394,7 +394,7 @@ static void descartar(Coleta *coleta)
     coleta->capacidade = 0;
 }
 
-/* Compara números pontuados ("0.13.2026"): > 0 se a for maior que b. */
+/* Compara números pontuados ("0.14.2026"): > 0 se a for maior que b. */
 static int comparar_numeros(const char *a, const char *b)
 {
     for (;;) {
@@ -483,7 +483,7 @@ static int listar(void)
         const Item *item = &coleta.itens[i];
 
         /* Só o essencial na linha: número, nome, versão, build e descrição.
-         * A build identifica o pacote gerado (ex.: 0.13.2026); arquitetura e
+         * A build identifica o pacote gerado (ex.: 0.14.2026); arquitetura e
          * data aparecem na confirmação do "bop instalar". */
         char build[sizeof(item->pacote.build) + 8]; /* "build " + valor */
         if (item->pacote.build[0] != '\0')
