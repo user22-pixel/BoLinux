@@ -61,9 +61,19 @@ void janela_iniciar(Janela *janela, const char *titulo,
 void janela_desenhar(Janela *janela);
 
 /* Processa um evento do mouse na posição (x, y) com os botões pressionados
- * (bit 0 = esquerdo). Devolve os eventos JANELA_EVENTO_*. Quando a janela
- * muda de posição/tamanho, as sobras da área antiga são apagadas. */
+ * (bit 0 = esquerdo). Devolve os eventos JANELA_EVENTO_*. Ao mover, as
+ * sobras da área antiga são apagadas por janela_mover_desenho (o sergra
+ * chama depois de deslocar os pixels); ao redimensionar, são apagadas aqui. */
 int janela_mouse(Janela *janela, int x, int y, int botoes);
+
+/* Move o desenho da janela da posição anterior (x_anterior, y_anterior)
+ * para a atual: desloca os pixels já desenhados (blit) e só então apaga as
+ * sobras da área antiga. Arrastar deixa de redesenhar o conteúdo inteiro. */
+void janela_mover_desenho(Janela *janela, int x_anterior, int y_anterior);
+
+/* Apaga a moldura inteira da janela (usado para limpar uma janela que
+ * mudou antes de redesenhar). */
+void janela_apagar_area(int x, int y, int largura, int altura);
 
 /* Região de texto disponível dentro da janela. */
 int janela_texto_x(const Janela *janela);

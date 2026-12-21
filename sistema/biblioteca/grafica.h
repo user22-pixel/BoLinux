@@ -42,6 +42,12 @@ void grafica_retangulo(int x, int y, int largura, int altura, unsigned int cor);
 /* Desenha um único ponto na cor informada (0xRRGGBB). */
 void grafica_ponto(int x, int y, unsigned int cor);
 
+/* Copia um retângulo já desenhado para outra posição (blit no
+ * framebuffer). A origem e o destino podem se sobrepor. Pontos fora da
+ * tela são recortados. */
+void grafica_copiar(int x_origem, int y_origem, int x_destino, int y_destino,
+                    int largura, int altura);
+
 /* Cor atual de um ponto da tela (0 se o ponto estiver fora da tela
  * ou se a tela não estiver preparada para desenho). */
 unsigned int grafica_obter_ponto(int x, int y);

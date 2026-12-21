@@ -254,9 +254,9 @@ int janela_mouse(Janela *janela, int x, int y, int botoes)
         }
 
         if (xa != janela->x || ya != janela->y) {
-            apagar_diferenca(xa, ya, la, aa,
-                             janela->x, janela->y, janela->largura,
-                             janela->altura);
+            /* Mover: as sobras são apagadas somente depois do blit
+             * (janela_mover_desenho), senão a cópia pegaria a área já
+             * apagada. */
             eventos |= JANELA_EVENTO_MOVIDA;
         }
         if (la != janela->largura || aa != janela->altura) {
@@ -268,4 +268,23 @@ int janela_mouse(Janela *janela, int x, int y, int botoes)
     }
 
     return eventos;
+}
+
+void janela_mover_desenho(Janela *janela, int x_anterior, int y_anterior)
+{
+    if (janela->x == x_anterior && janela->y == y_anterior)
+        return;
+
+    /* Desloca os pixels já desenhados (com a moldura) e só depois apaga
+     * as sobras da área antiga - apagar antes contaminaria a cópia. */
+    grafica_copiar(x_anterior - 2, y_anterior - 2,
+                   janela->x - 2, janela->y - 2,
+                   janela->largura + 4, janela->altura + 4);
+    apagar_diferenca(x_anterior, y_anterior, janela->largura, janela->altura,
+                     janela->x, janela->y, janela->largura, janela->altura);
+}
+
+void janela_apagar_area(int x, int y, int largura, int altura)
+{
+    grafica_retangulo(x - 2, y - 2, largura + 4, altura + 4, GRAFICA_PRETO);
 }

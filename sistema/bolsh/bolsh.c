@@ -306,11 +306,30 @@ static char *linha_ler(const char *prompt)
         if (c == 127 || c == 8) { /* Backspace */
             if (cursor > 0) {
                 int antes = posicao_esquerda(linha, cursor);
+                int apagadas = colunas_utf8(linha + antes) -
+                               colunas_utf8(linha + cursor);
                 memmove(linha + antes, linha + cursor,
                         (size_t)(tamanho - cursor) + 1);
                 tamanho -= cursor - antes;
                 cursor = antes;
-                linha_redesenhar(prompt, linha, cursor, &posicao_tela);
+
+                /* Redesenho parcial: reescreve só o restante da linha em
+                 * vez de apagar a tela abaixo do cursor (que piscava a
+                 * linha inteira). Só vale quando a linha cabe em uma única
+                 * linha do terminal; com quebra, redesenha inteira. */
+                if (colunas_utf8(prompt) + colunas_utf8(linha) <
+                    largura_terminal()) {
+                    int atras = colunas_utf8(linha + cursor);
+                    if (apagadas > 0)
+                        printf("\033[%dD", apagadas);
+                    printf("%s\033[K", linha + cursor);
+                    if (atras > 0)
+                        printf("\033[%dD", atras);
+                    fflush(stdout);
+                    posicao_tela -= apagadas;
+                } else {
+                    linha_redesenhar(prompt, linha, cursor, &posicao_tela);
+                }
             }
             continue;
         }

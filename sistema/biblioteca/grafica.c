@@ -258,3 +258,60 @@ void grafica_bolinha(int x, int y, int raio, unsigned int cor)
             if (dx * dx + dy * dy <= raio * raio)
                 grafica_pixel(x + dx, y + dy, cor);
 }
+
+void grafica_copiar(int x_origem, int y_origem, int x_destino, int y_destino,
+                    int largura, int altura)
+{
+    int bpp = formato.bpp / 8;
+
+    if (mapa.memoria == NULL || bpp == 0 || largura <= 0 || altura <= 0)
+        return;
+
+    /* Recorta o retângulo para caber na tela, na origem e no destino. */
+    if (x_origem < 0) {
+        x_destino -= x_origem;
+        largura += x_origem;
+        x_origem = 0;
+    }
+    if (y_origem < 0) {
+        y_destino -= y_origem;
+        altura += y_origem;
+        y_origem = 0;
+    }
+    if (x_destino < 0) {
+        x_origem -= x_destino;
+        largura += x_destino;
+        x_destino = 0;
+    }
+    if (y_destino < 0) {
+        y_origem -= y_destino;
+        altura += y_destino;
+        y_destino = 0;
+    }
+    if (x_origem + largura > (int)tela.largura)
+        largura = (int)tela.largura - x_origem;
+    if (y_origem + altura > (int)tela.altura)
+        altura = (int)tela.altura - y_origem;
+    if (x_destino + largura > (int)tela.largura)
+        largura = (int)tela.largura - x_destino;
+    if (y_destino + altura > (int)tela.altura)
+        altura = (int)tela.altura - y_destino;
+    if (largura <= 0 || altura <= 0)
+        return;
+
+    size_t bytes = (size_t)largura * (size_t)bpp;
+    int para_baixo = y_destino > y_origem;
+
+    /* As linhas são copiadas na ordem que nunca sobrescreve a origem
+     * antes de ela ser lida (a cópia pode se sobrepor); dentro da linha,
+     * o memmove cuida da sobreposição horizontal. */
+    for (int i = 0; i < altura; i++) {
+        int linha = para_baixo ? altura - 1 - i : i;
+        unsigned char *origem = mapa.memoria +
+            (size_t)(y_origem + linha) * tela.linha + (size_t)x_origem * bpp;
+        unsigned char *destino = mapa.memoria +
+            (size_t)(y_destino + linha) * tela.linha + (size_t)x_destino * bpp;
+
+        memmove(destino, origem, bytes);
+    }
+}

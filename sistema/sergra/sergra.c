@@ -117,6 +117,10 @@ static int dialogo_mudou;
 /* Eventos de mouse acumulados até o próximo desenho. */
 static int mudanca_pendente;
 
+/* Última posição desenhada de cada janela: base do blit ao arrastar. */
+static int janela_desenho_x = -1, janela_desenho_y = -1;
+static int dialogo_desenho_x = -1, dialogo_desenho_y = -1;
+
 /* Ponteiro do mouse: posição e o fundo salvo embaixo dele. */
 static struct {
     int x;
@@ -818,17 +822,34 @@ static int ler_teclado(int fd_terminal)
  * Mouse
  * ------------------------------------------------------------------------- */
 
+/* Acelera o ponteiro: o touchpad entrega deslocamentos pequenos e, sem
+ * isso, o cursor mal sai do lugar. Movimentos maiores ganham mais, para
+ * atravessar a tela sem perder o ajuste fino. */
+static int acelerar_mouse(int d)
+{
+    int magnitude = d < 0 ? -d : d;
+
+    if (magnitude <= 1)
+        return d * 2;
+    if (magnitude <= 4)
+        return d * 3;
+    return d * 4;
+}
+
 static void processar_mouse(int botoes, int dx, int dy, int dz)
 {
-    bolinha_restaurar();
+    dx = acelerar_mouse(dx);
+    dy = acelerar_mouse(dy);
+
+    /* Atualiza a posição antes de atender: clique e arrasto são testados
+     * na posição atual, não na do pacote anterior. */
+    mouse.x = limitar(mouse.x + dx, 0, grafica_largura() - 1);
+    mouse.y = limitar(mouse.y - dy, 0, grafica_altura() - 1); /* y inverte */
+    mouse.botoes = botoes;
 
     /* Roda do mouse: rola o histórico do terminal, uma linha por dente. */
     if (dz != 0 && !dialogo.ativo)
         rolar_tela(-dz);
-
-    mouse.x = limitar(mouse.x + dx, 0, grafica_largura() - 1);
-    mouse.y = limitar(mouse.y - dy, 0, grafica_altura() - 1); /* y inverte */
-    mouse.botoes = botoes;
 
     /* Com o diálogo aberto, só ele recebe o mouse. */
     if (dialogo.ativo) {
@@ -846,9 +867,9 @@ static void processar_mouse(int botoes, int dx, int dy, int dz)
         emu_redimensionar(&emu, colunas, linhas);
         bolsh_tamanho(colunas, linhas);
         invalidar_texto();
-    } else if (eventos & JANELA_EVENTO_MOVIDA) {
-        invalidar_texto();
     }
+    /* Ao mover não invalida nada: o blit leva o texto junto e o cache de
+     * células continua válido (ele guarda o que há em cada célula). */
 
     mudanca_pendente |= eventos &
         (JANELA_EVENTO_MOVIDA | JANELA_EVENTO_REDIMENSIONADA);
@@ -862,13 +883,44 @@ static void processar_mouse(int botoes, int dx, int dy, int dz)
 static void finalizar_mouse(void)
 {
     if (dialogo_mudou != 0) {
-        /* Mudança no diálogo (abriu, fechou, moveu): redesenha tudo. */
+        /* Mudança no diálogo (abriu, fechou, moveu): apaga a moldura
+         * antiga e redesenha tudo. */
+        if (dialogo_desenho_x >= 0)
+            janela_apagar_area(dialogo_desenho_x, dialogo_desenho_y,
+                               dialogo.janela.largura, dialogo.janela.altura);
         invalidar_texto();
         janela_desenhar(&janela);
-        if (dialogo.ativo)
+        janela_desenho_x = janela.x;
+        janela_desenho_y = janela.y;
+        if (dialogo.ativo) {
             janela_desenhar(&dialogo.janela);
-    } else if (mudanca_pendente != 0) {
+            dialogo_desenho_x = dialogo.janela.x;
+            dialogo_desenho_y = dialogo.janela.y;
+        } else {
+            dialogo_desenho_x = -1;
+            dialogo_desenho_y = -1;
+        }
+    } else if ((mudanca_pendente & JANELA_EVENTO_REDIMENSIONADA) == 0 &&
+               (mudanca_pendente & JANELA_EVENTO_MOVIDA) != 0) {
+        /* Mover: desloca os pixels já desenhados e redesenha só a moldura
+         * e o que ficou exposto - o texto acompanha o blit. */
+        int dx = janela.x - janela_desenho_x;
+        int dy = janela.y - janela_desenho_y;
+
+        janela_mover_desenho(&janela, janela_desenho_x, janela_desenho_y);
+        /* A barra de rolagem andou junto com o blit: só registra. */
+        if (barra.visivel) {
+            barra.x += dx;
+            barra.y += dy;
+        }
         janela_desenhar(&janela);
+        janela_desenho_x = janela.x;
+        janela_desenho_y = janela.y;
+    } else if (mudanca_pendente != 0) {
+        invalidar_texto();
+        janela_desenhar(&janela);
+        janela_desenho_x = janela.x;
+        janela_desenho_y = janela.y;
     }
 
     mudanca_pendente = JANELA_EVENTO_NENHUM;
@@ -901,27 +953,36 @@ static void habilitar_roda(void)
 static void ler_mouse(void)
 {
     unsigned char dados[16];
-    ssize_t lidos = read(mouse.fd, dados, sizeof dados);
+    ssize_t lidos;
     int tamanho = mouse.rodinha ? 4 : 3;
+    int leituras = 0;
 
-    if (lidos <= 0)
-        return;
+    /* Uma única restauração por lote: o ponteiro só é redesenhado no fim
+     * (finalizar_mouse). Restaurar a cada pacote pintava o fundo salvo em
+     * posições intermediárias, deixando o arrasto da janela tremido. */
+    bolinha_restaurar();
 
-    for (ssize_t i = 0; i < lidos; i++) {
-        /* O primeiro byte do pacote sempre tem o bit 3 ligado. */
-        if (mouse.posicao == 0 && !(dados[i] & 0x08))
-            continue;
+    /* Drena a fila do mouse antes de desenhar: um redeseno por lote em
+     * vez de um por leitura, e o ponteiro acompanha a posição final.
+     * O limite evita ficar preso lendo se o dispositivo não parar. */
+    while (leituras++ < 8 &&
+           (lidos = read(mouse.fd, dados, sizeof dados)) > 0) {
+        for (ssize_t i = 0; i < lidos; i++) {
+            /* O primeiro byte do pacote sempre tem o bit 3 ligado. */
+            if (mouse.posicao == 0 && !(dados[i] & 0x08))
+                continue;
 
-        mouse.pacote[mouse.posicao++] = dados[i];
-        if (mouse.posicao < tamanho)
-            continue;
+            mouse.pacote[mouse.posicao++] = dados[i];
+            if (mouse.posicao < tamanho)
+                continue;
 
-        mouse.posicao = 0;
-        int botoes = mouse.pacote[0] & 0x07;
-        int dx = (signed char)mouse.pacote[1];
-        int dy = (signed char)mouse.pacote[2];
-        int dz = mouse.rodinha ? (signed char)mouse.pacote[3] : 0;
-        processar_mouse(botoes, dx, dy, dz);
+            mouse.posicao = 0;
+            int botoes = mouse.pacote[0] & 0x07;
+            int dx = (signed char)mouse.pacote[1];
+            int dy = (signed char)mouse.pacote[2];
+            int dz = mouse.rodinha ? (signed char)mouse.pacote[3] : 0;
+            processar_mouse(botoes, dx, dy, dz);
+        }
     }
 
     finalizar_mouse();
@@ -1088,6 +1149,8 @@ int main(int argc, char **argv)
         }
 
         janela_desenhar(&janela);
+        janela_desenho_x = janela.x;
+        janela_desenho_y = janela.y;
         bolinha_desenhar();
 
         /* Leitura e escrita: a escrita liga o modo IMPS/2 (roda) do mousedev. */

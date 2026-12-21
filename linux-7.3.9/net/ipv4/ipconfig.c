@@ -297,6 +297,21 @@ static int __init ic_open_devs(void)
 		pr_info("Waiting up to %d more seconds for network.\n", wait);
 		next_msg = jiffies + secs_to_jiffies(20);
 	}
+
+	/* BoLinux: sem portadora após o tempo limite (cabo desconectado), não
+	 * adianta tentar DHCP - só faria o boot esperar os tempos de repetição
+	 * sem chance de resposta. Segue direto para montar a raiz. */
+	if (carrier_timeout) {
+		pr_info("IP-Config: no carrier after %u seconds - skipping network configuration\n",
+			carrier_timeout);
+		*last = NULL;
+		while (ic_first_dev) {
+			d = ic_first_dev;
+			ic_first_dev = d->next;
+			kfree(d);
+		}
+		return -ENODEV;
+	}
 have_carrier:
 
 	*last = NULL;

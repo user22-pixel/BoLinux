@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.2 Build 0.14.2026** - distribuição Linux independente,
+**BoLinux v0.2 Build 0.15.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma

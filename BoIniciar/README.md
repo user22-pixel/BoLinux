@@ -45,7 +45,7 @@ padrao = 1
 menu = sim
 
 [entrada]
-rotulo = BoLinux v0.2 Build 0.14.2026
+rotulo = BoLinux v0.2 Build 0.15.2026
 desativada = sim
 
 [entrada]
