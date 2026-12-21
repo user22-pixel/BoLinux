@@ -1087,6 +1087,10 @@ static void laco(int fd_terminal)
         if (bolsh.master >= 0 && !bolsh.encerrado &&
             FD_ISSET(bolsh.master, &conjunto))
             ler_saida_bolsh();
+
+        /* Um único envio por lote de eventos: o desenho foi feito na
+         * sombra em RAM; aqui só o que mudou vai para o framebuffer. */
+        grafica_apresentar();
     }
 }
 
@@ -1152,6 +1156,7 @@ int main(int argc, char **argv)
         janela_desenho_x = janela.x;
         janela_desenho_y = janela.y;
         bolinha_desenhar();
+        grafica_apresentar();
 
         /* Leitura e escrita: a escrita liga o modo IMPS/2 (roda) do mousedev. */
         mouse.fd = open(MOUSE, O_RDWR | O_NONBLOCK);

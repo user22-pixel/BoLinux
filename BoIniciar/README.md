@@ -6,8 +6,8 @@ Ele substitui completamente o SYSLINUX na inicialização do BoLinux:
 - lê o kernel **diretamente do UltraFS**, o sistema de arquivos nativo do
   BoLinux - a ESP FAT serve só para o firmware carregar o `.efi`;
 - desenha um menu de texto com a mesma aparência do menu clássico do
-  SYSLINUX (caixa azul, título em ciano, barra de seleção branca e contagem
-  regressiva);
+  SYSLINUX (caixa azul, título em ciano e barra de seleção branca) - na
+  tela aparece só o menu, sem mensagens; falhas mostram o erro com código;
 - carrega o kernel Linux (`bzImage` com stub EFI) do UltraFS e transfere a
   execução para ele com a linha de comando configurada.
 
@@ -45,7 +45,7 @@ padrao = 1
 menu = sim
 
 [entrada]
-rotulo = BoLinux v0.2 Build 0.15.2026
+rotulo = BoLinux v0.2 Build 0.16.2026
 desativada = sim
 
 [entrada]

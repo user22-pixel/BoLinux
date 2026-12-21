@@ -22,6 +22,7 @@ typedef struct Emulador {
     int linhas;                /* linhas visíveis */
     int cursor_linha;          /* posição lógica do cursor no histórico */
     int cursor_coluna;
+    int quebra_pendente;       /* última coluna escrita: quebra no próximo */
     int topo;                  /* primeira linha do histórico exibida */
     int seguir;                /* 1 = acompanha a saída; 0 = rolagem manual */
 

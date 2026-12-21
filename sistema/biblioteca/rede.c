@@ -1,7 +1,7 @@
 /* BoLinux - rede: endereço local, DNS, HTTP e HTTPS (librede.bib).
  *
  * HTTPS usa a pilha TLS do OpenSSL (libssl/libcrypto em /bib), com os
- * certificados de segurança em /configuracoes/ca-certificados.pem.
+ * certificados de segurança em /configuracoes/ca-certificados.cert.
  *
  * Documentação: wiki/arquitetura.md
  */
@@ -29,7 +29,7 @@
 
 #define SERVIDOR_NOMES_PADRAO "10.0.2.3"
 #define CONFIGURACAO_REDE "/configuracoes/rede"
-#define CERTIFICADOS "/configuracoes/ca-certificados.pem"
+#define CERTIFICADOS "/configuracoes/ca-certificados.cert"
 #define TEMPO_LIMITE 15
 #define MAXIMO_REDIRECIONAMENTOS 5
 

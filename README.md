@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.2 Build 0.15.2026** - distribuição Linux independente,
+**BoLinux v0.2 Build 0.16.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -57,7 +57,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
   Lake-P, disco NVMe), iniciado por pendrive UEFI - boot, menu, kernel e
   shell no console de vídeo funcionando
 - **BoIniciar** (`BoIniciar/`): bootloader próprio do BoLinux, com o menu
-  clássico do SYSLINUX recriado (caixa azul, título, seleção e contagem),
+  clássico do SYSLINUX recriado (caixa azul, título e seleção - na tela só
+  aparece o menu; erros são a única exceção),
   escrito do zero em C sobre UEFI - sem SYSLINUX e sem outro bootloader
 - Sistema de arquivos próprio **UltraFS** (em `UltraFS/`): formato
   binário original com assinatura `ULTRAFS`, journal próprio, CRC32C,

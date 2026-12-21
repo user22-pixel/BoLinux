@@ -86,7 +86,7 @@ compilar_boiniciar() {
 
     make -C "$DIR_BOINICIAR" -j"$(nproc)" >/dev/null
 
-    if [[ ! -f "$DIR_BOINICIAR/bin/BoIniciar.efi" ]]; then
+    if [[ ! -s "$DIR_BOINICIAR/bin/BoIniciar.efi" ]]; then
         erro "BoIniciar.efi não foi gerado."
         exit 1
     fi
@@ -165,19 +165,22 @@ compilar_programas() {
         erro "OpenSSL não encontrado (instale libssl-dev)."
         exit 1
     fi
-    cp -L "$libssl" "$ARVORE/bib/libssl.so.3"
-    cp -L "$libcrypto" "$ARVORE/bib/libcrypto.so.3"
+    cp -L "$libssl" "$ARVORE/bib/libssl.bib"
+    cp -L "$libcrypto" "$ARVORE/bib/libcrypto.bib"
 
-    # Dependências do OpenSSL (compressão) também vão para /bib.
-    local dependencia
-    for dependencia in libz.so.1 libzstd.so.1; do
+    # Dependências do OpenSSL (compressão) também vão para /bib, sempre com
+    # a extensão fixa .bib.
+    local dependencia destino
+    for par in "libz.so.1 libz.bib" "libzstd.so.1 libzstd.bib"; do
+        dependencia="${par%% *}"
+        destino="${par##* }"
         local origem
         origem="$(ldconfig -p | awk -v nome="$dependencia" '$1 == nome {print $NF}' | tail -1)"
         if [[ -z "$origem" ]]; then
             erro "Biblioteca $dependencia não encontrada (dependência do OpenSSL)."
             exit 1
         fi
-        cp -L "$origem" "$ARVORE/bib/$dependencia"
+        cp -L "$origem" "$ARVORE/bib/$destino"
     done
 
     # Certificados de segurança usados na verificação do HTTPS.
@@ -186,7 +189,7 @@ compilar_programas() {
         erro "Certificados de segurança não encontrados em $certificados"
         exit 1
     fi
-    cp "$certificados" "$ARVORE/configuracoes/ca-certificados.pem"
+    cp "$certificados" "$ARVORE/configuracoes/ca-certificados.cert"
 
     gcc "${bib[@]}" "${inc[@]}" -I"$RAIZ/sistema/bolsh" \
         -Wl,-soname,libbolsh.bib \
@@ -200,7 +203,7 @@ compilar_programas() {
     carregador="$(gcc -print-file-name=ld-linux-x86-64.so.2)"
     libc="$(gcc -print-file-name=libc.so.6)"
     cp "$carregador" "$ARVORE/bib/carregador.bib"
-    cp "$libc" "$ARVORE/bib/libc.so.6"
+    cp "$libc" "$ARVORE/bib/libc.bib"
 
     cp "$DIR_BIB/libbo.bib" "$DIR_BIB/libterminal.bib" \
        "$DIR_BIB/libgrafica.bib" "$DIR_BIB/libdisco.bib" \
@@ -217,6 +220,7 @@ compilar_programas() {
     gcc "${ligar[@]}" "${inc[@]}" \
         -o "$ARVORE/iniciar" \
         "$RAIZ/sistema/init/init.c" \
+        "$RAIZ/sistema/init/rodamouse.c" \
         "$DIR_BIB/libdisco.bib" \
         "$DIR_BIB/libbo.bib"
 
@@ -243,22 +247,23 @@ compilar_programas() {
         "$DIR_BIB/libterminal.bib" \
         "$DIR_BIB/libbo.bib"
 
-    # Auxiliar da roda do mouse no console de texto: lê a roda e injeta
-    # Shift+Page Up/Page Down por um teclado virtual (uinput).
-    gcc "${ligar[@]}" "${inc[@]}" \
-        -o "$ARVORE/programas/rodamouse" \
-        "$RAIZ/sistema/rodamouse/rodamouse.c"
-
     # Ferramenta do UltraFS usada pelo instalador para crescer o sistema de
     # arquivos até o tamanho real do disco de destino.
     gcc "${ligar[@]}" "${inc[@]}" -I"$DIR_ULTRAFS/include" \
-        -o "$ARVORE/programas/ultrafs-expandir" \
+        -o "$ARVORE/programas/ultra" \
         "$DIR_ULTRAFS/ferramentas/ultrafs-expandir.c" \
         "$DIR_ULTRAFS/build/libultrafs.a"
 
     strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra" \
-        "$ARVORE/programas/boinstall" "$ARVORE/programas/rodamouse" \
-        "$ARVORE/programas/ultrafs-expandir"
+        "$ARVORE/programas/boinstall" \
+        "$ARVORE/programas/ultra"
+
+    # Extensão fixa .bib também para as bibliotecas do compilador: reescreve
+    # SONAME/NEEDED (libc.so.6 -> libc.bib etc.) dentro dos ELFs de /bib e
+    # dos programas.
+    python3 "$RAIZ/ferramentas/ajustar-bib.py" \
+        "$ARVORE/iniciar" "$ARVORE"/programas/* "$ARVORE"/bib/*
+
     ok "Bibliotecas e programas compilados."
 }
 
@@ -344,7 +349,7 @@ EOF
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.2 Build 0.15.2026 - compilação"
+    info "BoLinux v0.2 Build 0.16.2026 - compilação"
 
     # O marcador só existe após uma compilação concluída: gerar-pacotes.sh e
     # rodar.sh o usam para garantir que nada antigo seja empacotado ou usado.

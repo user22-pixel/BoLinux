@@ -15,11 +15,12 @@
 EFI_SYSTEM_TABLE *efi_st;
 EFI_HANDLE        efi_imagem;
 
+/* Diagnóstico só fora da tela: serial e BOINICIAR.LOG. A tela mostra apenas
+ * o menu; em caso de falha, mensagem_de_erro exibe o erro. */
 static void diagnostico(const char *texto)
 {
     serial_imprimir(texto);
     serial_imprimir("\r\n");
-    efi_imprimir_linha(texto);
     log_escrever(texto);
 }
 
@@ -66,15 +67,6 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imagem, EFI_SYSTEM_TABLE *st)
                  "BoIniciar: UltraFS encontrado no dispositivo %p (deslocamento %lu).",
                  (void *)dispositivo.handle, (unsigned long)dispositivo.deslocamento);
         diagnostico(aviso);
-
-        tela_preencher(0, 16, TELA_LARGURA, 1, ' ',
-                       ATTR(COR_CINZA_CLARO, COR_PRETO));
-        tela_texto(2, 16, "Raiz do sistema:", ATTR(COR_CINZA_CLARO, COR_PRETO));
-        tela_texto(19, 16,
-                   dispositivo.raiz[0] != '\0' ? dispositivo.raiz
-                                              : "dispositivo inteiro",
-                   ATTR(COR_BRANCO, COR_PRETO));
-        tela_atualizar();
     }
 
     diagnostico("BoIniciar: lendo a configuração do menu...");
@@ -111,6 +103,12 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE imagem, EFI_SYSTEM_TABLE *st)
         configuracao_aplicar_raiz(&ajustada, dispositivo.raiz);
         estado = carregador_iniciar(&ajustada, &dispositivo.leitor);
     }
-    mensagem_de_erro("O kernel não pôde ser iniciado.");
+    {
+        char erro[160];
+        snprintf(erro, sizeof erro,
+                 "O kernel não pôde ser iniciado (código 0x%lx).",
+                 (unsigned long)estado);
+        mensagem_de_erro(erro);
+    }
     return estado;
 }

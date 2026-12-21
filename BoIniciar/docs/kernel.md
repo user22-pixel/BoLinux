@@ -29,7 +29,7 @@ falhar ou terminar; nesse caso a mensagem de saída é impressa na serial.
 Vem do campo `linha` da entrada escolhida. A configuração padrão do BoLinux:
 
 ```
-console=tty0 console=ttyS0,115200 quiet root=/dev/sda rootfstype=ultrafs
+console=tty0 console=ttyS0,115200 quiet loglevel=3 root=/dev/sda rootfstype=ultrafs
 ro rootwait=15 ip=dhcp init=/iniciar
 ```
 

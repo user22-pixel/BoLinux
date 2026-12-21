@@ -3,10 +3,10 @@ formato = 1
 [pacote]
 nome = bolinux
 versao = 0.2
-build = 0.15.2026
+build = 0.16.2026
 arquitetura = x86_64
-descricao = Sistema BoLinux completo (build 0.15.2026)
-data = 2026-12-21T18:21:47Z
+descricao = Sistema BoLinux completo (build 0.16.2026)
+data = 2026-12-21T21:34:30Z
 fornece = kernel
 fornece = bootloader
 fornece = sistema-base
@@ -29,12 +29,12 @@ caminho = bib/libbolsh.bib
 modo = 0755
 
 [arquivo]
-caminho = bib/libcrypto.so.3
-modo = 0644
+caminho = bib/libc.bib
+modo = 0755
 
 [arquivo]
-caminho = bib/libc.so.6
-modo = 0755
+caminho = bib/libcrypto.bib
+modo = 0644
 
 [arquivo]
 caminho = bib/libdisco.bib
@@ -53,7 +53,7 @@ caminho = bib/librede.bib
 modo = 0755
 
 [arquivo]
-caminho = bib/libssl.so.3
+caminho = bib/libssl.bib
 modo = 0644
 
 [arquivo]
@@ -61,15 +61,15 @@ caminho = bib/libterminal.bib
 modo = 0755
 
 [arquivo]
-caminho = bib/libz.so.1
+caminho = bib/libz.bib
 modo = 0644
 
 [arquivo]
-caminho = bib/libzstd.so.1
+caminho = bib/libzstd.bib
 modo = 0644
 
 [arquivo]
-caminho = configuracoes/ca-certificados.pem
+caminho = configuracoes/ca-certificados.cert
 modo = 0644
 
 [arquivo]
@@ -77,7 +77,7 @@ caminho = configuracoes/catalogo.bop
 modo = 0644
 
 [arquivo]
-caminho = configuracoes/principal.publica.pem
+caminho = configuracoes/principal.publica.chave
 modo = 0644
 
 [arquivo]
@@ -113,14 +113,10 @@ caminho = programas/bolsh
 modo = 0755
 
 [arquivo]
-caminho = programas/rodamouse
-modo = 0755
-
-[arquivo]
 caminho = programas/sergra
 modo = 0755
 
 [arquivo]
-caminho = programas/ultrafs-expandir
+caminho = programas/ultra
 modo = 0755
 

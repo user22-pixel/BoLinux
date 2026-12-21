@@ -249,15 +249,16 @@ static int ativar_modo_ao_vivo(void)
 }
 
 /* Roda do mouse no console de texto: o auxiliar injeta Shift+Page Up/Down
- * no console de vídeo (o sergra, quando ativo, trata a roda sozinho). */
+ * no console de vídeo (o sergra, quando ativo, trata a roda sozinho).
+ * Implementado em rodamouse.c, dentro do próprio iniciar (PID 1). */
+int rodamouse_executar(void);
+
 static void iniciar_rodamouse(void)
 {
     pid_t pid = fork();
 
-    if (pid == 0) {
-        execl("/programas/rodamouse", "rodamouse", (char *)NULL);
-        _exit(127);
-    }
+    if (pid == 0)
+        _exit(rodamouse_executar());
 }
 
 static void preparar_diretorios(void)
@@ -354,14 +355,22 @@ static int iniciar_todos_os_terminais(void)
     return iniciados;
 }
 
-static void exibir_identificacao(void)
+/* Única mensagem visível do boot: o kernel já é silencioso com "quiet"
+ * (só erros aparecem) e o init mostra esta linha até o shell abrir.
+ * A escrita vai direto no console de vídeo: a saída padrão do init é o
+ * console serial (console=ttyS0 é o último da linha de comando). */
+static void exibir_configuracao(void)
 {
-    printf("\n");
-    printf("==================================================\n");
-    printf("   %s\n", bolinux_identidade());
-    printf("   Distribuição Linux independente\n");
-    printf("==================================================\n");
-    printf("[init] Sistema inicializado. Bem-vindo!\n\n");
+    static const char texto[] = "Configurando o 7.3.9-BoLinux\n";
+    int tela = open("/dev/tty0", O_WRONLY | O_NOCTTY);
+
+    if (tela >= 0) {
+        ssize_t escrito = write(tela, texto, sizeof texto - 1);
+        (void)escrito;
+        close(tela);
+    }
+
+    printf("%s", texto);
     fflush(stdout);
 }
 
@@ -372,7 +381,7 @@ int main(void)
 
     /* As bibliotecas do sistema ficam em /bib; o carregador dinâmico
      * precisa do caminho no ambiente para dependências em cadeia
-     * (ex.: libssl -> libcrypto -> libz). */
+     * (ex.: libssl.bib -> libcrypto.bib -> libz.bib). */
     setenv("LD_LIBRARY_PATH", "/bib", 1);
 
     /* O init não deve ser interrompido pelos sinais do terminal. */
@@ -385,7 +394,7 @@ int main(void)
         fprintf(stderr, "[init] aviso: não foi possível definir o nome da máquina: %s\n",
                 strerror(errno));
 
-    exibir_identificacao();
+    exibir_configuracao();
     preparar_sistemas_de_arquivos();
     iniciar_rodamouse();
 

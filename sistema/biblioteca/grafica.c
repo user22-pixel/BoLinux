@@ -16,7 +16,9 @@
  */
 #define _GNU_SOURCE
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -51,6 +53,53 @@ static struct {
     size_t tamanho;
     int fd;
 } mapa = { NULL, 0, -1 };
+
+/* Sombra do framebuffer em RAM comum: todo o desenho acontece aqui e só
+ * grafica_apresentar copia o que mudou para o framebuffer. Em hardware
+ * real o framebuffer da UEFI é memória não cacheada - ler (para blit,
+ * cursor, etc.) ou escrever pixel a pixel direto nele é lentíssimo, o que
+ * não acontece no QEMU. Desenhar na sombra iguala o comportamento. */
+static unsigned char *sombra;
+
+/* Retângulo sujo acumulado desde a última apresentação (x1/y1 exclusivos;
+ * vazio quando x1 <= x0). */
+static struct {
+    int x0, y0, x1, y1;
+} sujo = { INT_MAX, INT_MAX, -1, -1 };
+
+static void esquecer_sujo(void)
+{
+    sujo.x0 = INT_MAX;
+    sujo.y0 = INT_MAX;
+    sujo.x1 = -1;
+    sujo.y1 = -1;
+}
+
+static void marcar_sujo(int x, int y)
+{
+    if (x < sujo.x0)
+        sujo.x0 = x;
+    if (y < sujo.y0)
+        sujo.y0 = y;
+    if (x + 1 > sujo.x1)
+        sujo.x1 = x + 1;
+    if (y + 1 > sujo.y1)
+        sujo.y1 = y + 1;
+}
+
+static void marcar_regiao(int x, int y, int largura, int altura)
+{
+    if (largura <= 0 || altura <= 0)
+        return;
+    if (x < sujo.x0)
+        sujo.x0 = x;
+    if (y < sujo.y0)
+        sujo.y0 = y;
+    if (x + largura > sujo.x1)
+        sujo.x1 = x + largura;
+    if (y + altura > sujo.y1)
+        sujo.y1 = y + altura;
+}
 
 /* Prepara a tela pelo framebuffer que o firmware UEFI deixou pronto.
  * Retorna 0 em sucesso (e -1 quando não há framebuffer utilizável). */
@@ -186,12 +235,22 @@ int grafica_pintar_preto(void)
             return -1;
         }
 
+        sombra = malloc(tamanho);
+        if (sombra == NULL) {
+            printf("grafica: sem memória para a sombra da tela\n");
+            munmap(memoria, tamanho);
+            close(fd);
+            return -1;
+        }
+
         mapa.memoria = memoria;
         mapa.tamanho = tamanho;
         mapa.fd = fd;
     }
 
+    memset(sombra, 0, mapa.tamanho);
     memset(mapa.memoria, 0, mapa.tamanho);
+    esquecer_sujo();
     return 0;
 }
 
@@ -202,8 +261,11 @@ void grafica_fechar_tela(void)
 
     munmap(mapa.memoria, mapa.tamanho);
     close(mapa.fd);
+    free(sombra);
+    sombra = NULL;
     mapa.memoria = NULL;
     mapa.fd = -1;
+    esquecer_sujo();
 }
 
 int grafica_largura(void)
@@ -219,13 +281,14 @@ int grafica_altura(void)
 /* Escreve um pixel na cor informada (0xRRGGBB), se estiver na tela. */
 static void grafica_pixel(int x, int y, unsigned int cor)
 {
-    if (mapa.memoria == NULL || x < 0 || y < 0 ||
+    if (sombra == NULL || x < 0 || y < 0 ||
         x >= (int)tela.largura || y >= (int)tela.altura)
         return;
 
-    unsigned char *p = mapa.memoria + (size_t)y * tela.linha +
+    unsigned char *p = sombra + (size_t)y * tela.linha +
                        (size_t)x * (formato.bpp / 8);
     escrever_pixel(p, cor);
+    marcar_sujo(x, y);
 }
 
 void grafica_ponto(int x, int y, unsigned int cor)
@@ -235,20 +298,47 @@ void grafica_ponto(int x, int y, unsigned int cor)
 
 unsigned int grafica_obter_ponto(int x, int y)
 {
-    if (mapa.memoria == NULL || x < 0 || y < 0 ||
+    if (sombra == NULL || x < 0 || y < 0 ||
         x >= (int)tela.largura || y >= (int)tela.altura)
         return 0;
 
-    const unsigned char *p = mapa.memoria + (size_t)y * tela.linha +
+    const unsigned char *p = sombra + (size_t)y * tela.linha +
                              (size_t)x * (formato.bpp / 8);
     return ler_pixel(p);
 }
 
 void grafica_retangulo(int x, int y, int largura, int altura, unsigned int cor)
 {
-    for (int linha = 0; linha < altura; linha++)
-        for (int coluna = 0; coluna < largura; coluna++)
-            grafica_pixel(x + coluna, y + linha, cor);
+    int x0 = x, y0 = y, x1 = x + largura, y1 = y + altura;
+    int bpp = formato.bpp / 8;
+    unsigned int valor;
+
+    if (sombra == NULL || bpp == 0)
+        return;
+    if (x0 < 0)
+        x0 = 0;
+    if (y0 < 0)
+        y0 = 0;
+    if (x1 > (int)tela.largura)
+        x1 = (int)tela.largura;
+    if (y1 > (int)tela.altura)
+        y1 = (int)tela.altura;
+    if (x1 <= x0 || y1 <= y0)
+        return;
+
+    valor = cor_para_pixel(cor);
+    for (int linha = y0; linha < y1; linha++) {
+        unsigned char *p = sombra + (size_t)linha * tela.linha +
+                           (size_t)x0 * bpp;
+        for (int coluna = x0; coluna < x1; coluna++) {
+            if (formato.bpp == 32)
+                *(unsigned int *)p = valor;
+            else
+                *(unsigned short *)p = (unsigned short)valor;
+            p += bpp;
+        }
+    }
+    marcar_regiao(x0, y0, x1 - x0, y1 - y0);
 }
 
 void grafica_bolinha(int x, int y, int raio, unsigned int cor)
@@ -264,7 +354,7 @@ void grafica_copiar(int x_origem, int y_origem, int x_destino, int y_destino,
 {
     int bpp = formato.bpp / 8;
 
-    if (mapa.memoria == NULL || bpp == 0 || largura <= 0 || altura <= 0)
+    if (sombra == NULL || bpp == 0 || largura <= 0 || altura <= 0)
         return;
 
     /* Recorta o retângulo para caber na tela, na origem e no destino. */
@@ -307,11 +397,46 @@ void grafica_copiar(int x_origem, int y_origem, int x_destino, int y_destino,
      * o memmove cuida da sobreposição horizontal. */
     for (int i = 0; i < altura; i++) {
         int linha = para_baixo ? altura - 1 - i : i;
-        unsigned char *origem = mapa.memoria +
+        unsigned char *origem = sombra +
             (size_t)(y_origem + linha) * tela.linha + (size_t)x_origem * bpp;
-        unsigned char *destino = mapa.memoria +
+        unsigned char *destino = sombra +
             (size_t)(y_destino + linha) * tela.linha + (size_t)x_destino * bpp;
 
         memmove(destino, origem, bytes);
+    }
+
+    /* A origem também ficou suja: quem copia normalmente apaga as sobras
+     * da área antiga logo depois. */
+    marcar_regiao(x_destino, y_destino, largura, altura);
+    marcar_regiao(x_origem, y_origem, largura, altura);
+}
+
+void grafica_apresentar(void)
+{
+    int x0, y0, x1, y1;
+    size_t bpp, bytes;
+
+    if (mapa.memoria == NULL || sombra == NULL)
+        return;
+    if (sujo.x1 <= sujo.x0 || sujo.y1 <= sujo.y0)
+        return;
+
+    x0 = sujo.x0 < 0 ? 0 : sujo.x0;
+    y0 = sujo.y0 < 0 ? 0 : sujo.y0;
+    x1 = sujo.x1 > (int)tela.largura ? (int)tela.largura : sujo.x1;
+    y1 = sujo.y1 > (int)tela.altura ? (int)tela.altura : sujo.y1;
+    esquecer_sujo();
+
+    if (x1 <= x0 || y1 <= y0)
+        return;
+
+    /* Cópia sequencial por linha: no framebuffer (memória não cacheada em
+     * hardware real) só há escrita, nunca leitura. */
+    bpp = (size_t)(formato.bpp / 8);
+    bytes = (size_t)(x1 - x0) * bpp;
+    for (int linha = y0; linha < y1; linha++) {
+        size_t inicio = (size_t)linha * tela.linha + (size_t)x0 * bpp;
+
+        memcpy(mapa.memoria + inicio, sombra + inicio, bytes);
     }
 }

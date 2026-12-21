@@ -39,6 +39,10 @@ void emu_redimensionar(Emulador *emu, int colunas, int linhas)
 {
     emu->colunas = limitar(colunas, 1, EMU_COLUNAS_MAX);
     emu->linhas = limitar(linhas, 1, EMU_LINHAS_MAX);
+    if (emu->cursor_coluna >= emu->colunas) {
+        emu->cursor_coluna = emu->colunas - 1;
+        emu->quebra_pendente = 1;
+    }
     ajustar_topo(emu);
 }
 
@@ -86,12 +90,25 @@ static void limpar_linha(Emulador *emu, int linha)
 
 static void avancar_cursor(Emulador *emu)
 {
-    emu->cursor_coluna++;
-    if (emu->cursor_coluna >= EMU_COLUNAS_MAX - 1) {
-        emu->cursor_coluna = 0;
-        emu->cursor_linha++;
-        rolar(emu);
+    if (emu->cursor_coluna + 1 >= emu->colunas) {
+        /* Chegou à última coluna: a quebra fica pendente até o próximo
+         * caractere, como nos terminais de verdade. */
+        emu->quebra_pendente = 1;
+        return;
     }
+    emu->cursor_coluna++;
+}
+
+/* Aplica a quebra pendente (ou um cursor fora da largura) antes de
+ * escrever um caractere. */
+static void quebrar_se_preciso(Emulador *emu)
+{
+    if (!emu->quebra_pendente && emu->cursor_coluna < emu->colunas)
+        return;
+    emu->quebra_pendente = 0;
+    emu->cursor_coluna = 0;
+    emu->cursor_linha++;
+    rolar(emu);
 }
 
 /* Escreve um code point na tela (controles e caracteres comuns). */
@@ -102,18 +119,22 @@ static void escrever_caractere(Emulador *emu, uint32_t c)
 
     switch (c) {
     case '\n':
+        emu->quebra_pendente = 0;
         emu->cursor_linha++;
         rolar(emu);
         break;
     case '\r':
+        emu->quebra_pendente = 0;
         emu->cursor_coluna = 0;
         break;
     case '\b':
+        emu->quebra_pendente = 0;
         if (emu->cursor_coluna > 0)
             emu->cursor_coluna--;
         break;
     case '\t':
         do {
+            quebrar_se_preciso(emu);
             emu->celulas[emu->cursor_linha][emu->cursor_coluna] = ' ';
             avancar_cursor(emu);
         } while (emu->cursor_coluna % 8 != 0);
@@ -123,6 +144,7 @@ static void escrever_caractere(Emulador *emu, uint32_t c)
     default:
         if (c < 32)
             break;
+        quebrar_se_preciso(emu);
         emu->celulas[emu->cursor_linha][emu->cursor_coluna] = c;
         avancar_cursor(emu);
         break;
@@ -138,29 +160,34 @@ static int parametro(const Emulador *emu, int indice, int padrao)
 
 static void executar_csi(Emulador *emu, char comando)
 {
-    int linha = parametro(emu, 0, 1);
-    int coluna = parametro(emu, 1, 1);
+    int primeiro = parametro(emu, 0, 1);
+    int segundo = parametro(emu, 1, 1);
 
     switch (comando) {
     case 'H':
     case 'f':
-        emu->cursor_linha = limitar(linha - 1, 0, EMU_LINHAS_MAX - 1);
-        emu->cursor_coluna = limitar(coluna - 1, 0, EMU_COLUNAS_MAX - 1);
+        emu->quebra_pendente = 0;
+        emu->cursor_linha = limitar(primeiro - 1, 0, EMU_LINHAS_MAX - 1);
+        emu->cursor_coluna = limitar(segundo - 1, 0, EMU_COLUNAS_MAX - 1);
         break;
     case 'A':
-        emu->cursor_linha = limitar(emu->cursor_linha - linha, 0,
+        emu->quebra_pendente = 0;
+        emu->cursor_linha = limitar(emu->cursor_linha - primeiro, 0,
                                     EMU_LINHAS_MAX - 1);
         break;
     case 'B':
-        emu->cursor_linha = limitar(emu->cursor_linha + linha, 0,
+        emu->quebra_pendente = 0;
+        emu->cursor_linha = limitar(emu->cursor_linha + primeiro, 0,
                                     EMU_LINHAS_MAX - 1);
         break;
     case 'C':
-        emu->cursor_coluna = limitar(emu->cursor_coluna + coluna, 0,
+        emu->quebra_pendente = 0;
+        emu->cursor_coluna = limitar(emu->cursor_coluna + primeiro, 0,
                                      EMU_COLUNAS_MAX - 1);
         break;
     case 'D':
-        emu->cursor_coluna = limitar(emu->cursor_coluna - coluna, 0,
+        emu->quebra_pendente = 0;
+        emu->cursor_coluna = limitar(emu->cursor_coluna - primeiro, 0,
                                      EMU_COLUNAS_MAX - 1);
         break;
     case 'J':

@@ -16,7 +16,7 @@ efi_main (src/principal.c)
    ├── dispositivo_procurar    varre Block I/O e monta o primeiro UltraFS
    │       └── ufs_montar      núcleo portável do UltraFS + hospedeiro UEFI
    ├── configuracao_analisar   lê /inicio/boiniciar.conf do UltraFS
-   ├── menu_executar          menu clássico com contagem regressiva
+   ├── menu_executar          menu clássico (só a caixa azul na tela)
    └── carregador_iniciar      carrega /inicio/vmlinuz e o inicia
 ```
 

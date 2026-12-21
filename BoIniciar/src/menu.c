@@ -25,7 +25,6 @@
 #define COR_DESATIVA ATTR(COR_CINZA_ESCURO, COR_AZUL)
 #define COR_SELECAO  ATTR(COR_PRETO, COR_CINZA_CLARO)
 #define COR_AVISO    ATTR(COR_CINZA_CLARO, COR_PRETO)
-#define COR_CONTAGEM ATTR(COR_BRANCO, COR_PRETO)
 
 /* Glifos de moldura no padrão CP437. */
 #define GLIFO_CANTO_SUP_ESQ  '\xDA'
@@ -118,17 +117,6 @@ static void desenhar_menu(const configuracao_menu *config,
                               GLIFO_CANTO_INF_ESQ, GLIFO_CANTO_INF_DIR);
 }
 
-/* Contagem regressiva visível: se o número parar de mudar, o laço do menu
- * travou (e não é só o carregamento do kernel demorando). */
-static void desenhar_contagem(int segundos)
-{
-    char texto[48];
-
-    snprintf(texto, sizeof texto, "Iniciando em %d s...", segundos);
-    tela_preencher(0, TELA_ALTURA - 1, TELA_LARGURA, 1, ' ', COR_CONTAGEM);
-    tela_texto(2, TELA_ALTURA - 1, texto, COR_CONTAGEM);
-}
-
 const entrada_menu *menu_executar(const configuracao_menu *config)
 {
     int visiveis[MENU_MAX_ENTRADAS];
@@ -175,7 +163,6 @@ const entrada_menu *menu_executar(const configuracao_menu *config)
 
                 snprintf(aviso, sizeof aviso, "menu: restante %d", restante / 10);
                 log_escrever(aviso);
-                desenhar_contagem(restante / 10);
             }
             restante--;
             if (restante == 0 && config->tempo > 0) {

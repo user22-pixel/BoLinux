@@ -1,5 +1,6 @@
 /* BoLinux - rodamouse: rolagem do console de texto com a roda do mouse.
  *
+ * Parte do init (/iniciar), executada em um processo filho em segundo plano.
  * O console de texto do Linux não trata a roda do mouse: o histórico do
  * console só rola com Shift+Page Up/Page Down, processadas pelo kernel.
  * Este auxiliar lê a roda em /dis/input/mice e injeta essas teclas por um
@@ -131,7 +132,7 @@ static int sergra_ativo(void)
     return ativo;
 }
 
-int main(void)
+int rodamouse_executar(void)
 {
     int mouse = abrir_mouse();
     if (mouse < 0)

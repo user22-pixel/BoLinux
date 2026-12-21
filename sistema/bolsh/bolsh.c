@@ -148,6 +148,42 @@ static int ler_byte_espera(int milissegundos)
     return poll(&espera, 1, milissegundos) > 0 ? ler_byte() : -1;
 }
 
+/* Lê a sequência CSI/SS3 depois de ESC [ ou ESC O. Como o terminal sempre
+ * completa a sequência, a leitura é bloqueante: em hardware real os
+ * bytes podem chegar separados e um tempo limite curto perdia parte
+ * deles (o resto aparecia como texto na linha). Devolve o byte final e,
+ * em *parametro, o primeiro número (ex.: 3 em ESC [ 3 ~; 0 quando não há
+ * ou quando há mais de um parâmetro). */
+static int ler_sequencia(int *parametro)
+{
+    int valor = 0;
+    int numeros = 0;
+    int tem_numero = 0;
+
+    for (;;) {
+        int c = ler_byte();
+
+        if (c < 0)
+            return -1;
+        if (c >= '0' && c <= '9') {
+            if (numeros == 0)
+                valor = valor * 10 + (c - '0');
+            tem_numero = 1;
+            continue;
+        }
+        if (c == ';') {
+            if (tem_numero)
+                numeros++;
+            tem_numero = 0;
+            continue;
+        }
+        if (tem_numero)
+            numeros++;
+        *parametro = numeros == 1 ? valor : 0;
+        return c;
+    }
+}
+
 /* Garante espaço para "necessario" bytes na linha. */
 static int linha_reservar(char **linha, int *capacidade, int necessario)
 {
@@ -168,8 +204,8 @@ static int linha_reservar(char **linha, int *capacidade, int necessario)
 }
 
 /* Redesenha o prompt e a linha inteiros, reposicionando o cursor de
- * edição. "posicao_tela" guarda a coluna do cursor na tela (para subir a
- * linha certa quando o texto ocupa várias). */
+ * edição. "posicao_tela" guarda as colunas escritas antes do cursor na
+ * tela (para subir a linha certa quando o texto ocupa várias). */
 static void linha_redesenhar(const char *prompt, const char *linha,
                              int cursor, int *posicao_tela)
 {
@@ -182,7 +218,9 @@ static void linha_redesenhar(const char *prompt, const char *linha,
         if (((unsigned char)linha[i] & 0xC0) != 0x80)
             antes++;
 
-    /* Sobe até a linha do prompt (a linha pode ocupar várias). */
+    /* Sobe até a linha do prompt (a linha pode ocupar várias). O -1 trata
+     * a última coluna: o terminal só quebra ao escrever o próximo
+     * caractere. */
     int linha_atual = *posicao_tela == 0 ? 0 : (*posicao_tela - 1) / largura;
 
     printf("\r");
@@ -190,12 +228,18 @@ static void linha_redesenhar(const char *prompt, const char *linha,
         printf("\033[%dA", linha_atual);
     printf("\033[J%s%s", prompt, linha);
 
+    /* Reposiciona reimprimindo o prefixo até o cursor: as sequências de
+     * movimento não atravessam linhas no terminal, e assim o cursor cai
+     * na coluna certa mesmo com quebra de linha. */
+    int fim = colunas_prompt + colunas_linha;
+    int linha_fim = fim == 0 ? 0 : (fim - 1) / largura;
+
+    printf("\r");
+    if (linha_fim > 0)
+        printf("\033[%dA", linha_fim);
+    printf("%s%.*s", prompt, cursor, linha);
+
     *posicao_tela = colunas_prompt + antes;
-
-    int atras = colunas_linha - antes;
-    if (atras > 0)
-        printf("\033[%dD", atras);
-
     fflush(stdout);
 }
 
@@ -336,9 +380,14 @@ static char *linha_ler(const char *prompt)
 
         if (c == 27) { /* sequência de escape */
             int c2 = ler_byte_espera(50);
+            int parametro = 0;
+            int c3;
+
+            /* ESC sozinho (ou Alt+tecla): sem efeito. */
             if (c2 != '[' && c2 != 'O')
                 continue;
-            int c3 = ler_byte_espera(50);
+
+            c3 = ler_sequencia(&parametro);
             if (c3 < 0)
                 continue;
 
@@ -399,27 +448,28 @@ static char *linha_ler(const char *prompt)
                 }
                 break;
             case 'H': /* Home */
-            case '1':
                 cursor = 0;
-                if (c3 == '1')
-                    ler_byte_espera(50); /* '~' */
                 linha_redesenhar(prompt, linha, cursor, &posicao_tela);
                 break;
             case 'F': /* End */
-            case '4':
                 cursor = tamanho;
-                if (c3 == '4')
-                    ler_byte_espera(50); /* '~' */
                 linha_redesenhar(prompt, linha, cursor, &posicao_tela);
                 break;
-            case '3': /* Delete */
-                ler_byte_espera(50); /* '~' */
-                if (cursor < tamanho) {
-                    int depois = posicao_direita(linha, tamanho, cursor);
-                    memmove(linha + cursor, linha + depois,
-                            (size_t)(tamanho - depois) + 1);
-                    tamanho -= depois - cursor;
+            case '~':
+                if (parametro == 1 || parametro == 7) { /* Home */
+                    cursor = 0;
                     linha_redesenhar(prompt, linha, cursor, &posicao_tela);
+                } else if (parametro == 4 || parametro == 8) { /* End */
+                    cursor = tamanho;
+                    linha_redesenhar(prompt, linha, cursor, &posicao_tela);
+                } else if (parametro == 3) { /* Delete */
+                    if (cursor < tamanho) {
+                        int depois = posicao_direita(linha, tamanho, cursor);
+                        memmove(linha + cursor, linha + depois,
+                                (size_t)(tamanho - depois) + 1);
+                        tamanho -= depois - cursor;
+                        linha_redesenhar(prompt, linha, cursor, &posicao_tela);
+                    }
                 }
                 break;
             default:

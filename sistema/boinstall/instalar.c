@@ -189,8 +189,8 @@ static int copiar_esp(const char *origem, const char *particao, unsigned int set
     return resultado;
 }
 
-/* Roda o ultrafs-expandir dentro do sistema ao vivo para crescer o UltraFS
- * instalado até o tamanho real da partição. */
+/* Roda o ultra (/programas/ultra) dentro do sistema ao vivo para crescer o
+ * UltraFS instalado até o tamanho real da partição. */
 static int expandir_sistema(const char *particao)
 {
     pid_t pid;
@@ -198,8 +198,7 @@ static int expandir_sistema(const char *particao)
 
     pid = fork();
     if (pid == 0) {
-        execl("/programas/ultrafs-expandir", "ultrafs-expandir",
-              particao, (char *)NULL);
+        execl("/programas/ultra", "ultra", particao, (char *)NULL);
         _exit(127);
     }
 

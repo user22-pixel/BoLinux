@@ -14,7 +14,12 @@ A interface reproduz o menu clássico do SYSLINUX (`menu.c32`):
   selecionada; Esc e demais teclas são ignorados (NOESCAPE).
 
 A contagem é absoluta (equivalente ao `TOTALTIMEOUT` do SYSLINUX): nenhuma
-tecla a cancela. Ao chegar a zero, a entrada padrão é iniciada.
+tecla a cancela, e ela não aparece na tela. Ao chegar a zero, a entrada
+padrão é iniciada.
+
+Na tela aparece somente o menu (caixa azul). Mensagens de diagnóstico vão
+para a serial e para o `BOINICIAR.LOG` na ESP; só uma falha exibe algo na
+tela, com a mensagem e o código de erro.
 
 ## Arquivo de configuração
 
@@ -28,13 +33,13 @@ padrao = 1                # índice da entrada iniciada na contagem
 menu = sim                # nao = inicia a entrada padrão direto
 
 [entrada]                 # uma seção por entrada
-rotulo = BoLinux v0.2 Build 0.15.2026
+rotulo = BoLinux v0.2 Build 0.16.2026
 desativada = sim          # aparece, mas não pode ser iniciada
 
 [entrada]
 oculta = sim              # não aparece no menu
 kernel = /inicio/vmlinuz
-linha = console=tty0 console=ttyS0,115200 quiet root=/dev/sda \
+linha = console=tty0 console=ttyS0,115200 quiet loglevel=3 root=/dev/sda \
         rootfstype=ultrafs ro rootwait=15 ip=dhcp init=/iniciar
 ```
 

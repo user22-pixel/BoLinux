@@ -52,4 +52,10 @@ void grafica_copiar(int x_origem, int y_origem, int x_destino, int y_destino,
  * ou se a tela não estiver preparada para desenho). */
 unsigned int grafica_obter_ponto(int x, int y);
 
+/* Envia ao framebuffer o retângulo desenhado desde a última chamada.
+ * Todo o desenho é feito numa sombra em RAM; chamar depois de cada lote
+ * de eventos mantém a tela atualizada sem tocar no framebuffer em cada
+ * pixel (em hardware real ele é memória não cacheada). */
+void grafica_apresentar(void);
+
 #endif /* BOLINUX_GRAFICA_H */
