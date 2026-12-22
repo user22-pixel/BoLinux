@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Início rápido — Documentação — BoLinux</title>
+  <meta name="description" content="Início rápido do BoLinux: compilar a imagem, rodar no QEMU, gravar no pendrive e primeiros comandos no shell.">
+  <meta name="theme-color" content="#0d0f0e">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="../index.html" aria-label="BoLinux, início">
+        <img src="../assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="../recursos.html">Recursos</a>
+        <a href="../projeto.html">Projeto</a>
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html" class="ativo">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- Navegação da documentação -->
+    <nav class="secao" style="padding-top: 60px; padding-bottom: 20px;" aria-label="Navegação da documentação">
+      <div class="container">
+        <div class="abas" role="tablist" aria-label="Tópicos da documentação">
+          <button role="tab" id="aba-inicio" aria-controls="painel-inicio" aria-selected="true" tabindex="0">Início rápido</button>
+          <button role="tab" id="aba-requisitos" aria-controls="painel-requisitos" aria-selected="false" tabindex="-1">Requisitos</button>
+          <button role="tab" id="aba-comandos" aria-controls="painel-comandos" aria-selected="false" tabindex="-1">Comandos</button>
+          <button role="tab" id="aba-estrutura" aria-controls="painel-estrutura" aria-selected="false" tabindex="-1">Estrutura</button>
+        </div>
+      </div>
+    </nav>
+
+    <section class="secao" style="padding-top: 20px;">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Documentação</p>
+          <h2>Do clone ao primeiro boot.</h2>
+          <p>O essencial para compilar, executar e usar o sistema.</p>
+        </header>
+
+        <div class="docs revelar">
+          <div class="painel" role="tabpanel" id="painel-inicio" aria-labelledby="aba-inicio">
+            <h3>1. Compilar e gerar a imagem</h3>
+            <p>Precisa de root para montar a imagem.</p>
+            <div class="codigo">
+              <pre><code>sudo ./compilar.sh</code></pre>
+              <button type="button" class="copiar" data-copiar="sudo ./compilar.sh">Copiar</button>
+            </div>
+            <h3>2. Inicializar no QEMU</h3>
+            <div class="codigo">
+              <pre><code>./rodar.sh --janela   <span class="coment"># abre a janela gráfica</span>
+./rodar.sh            <span class="coment"># console serial no terminal</span></code></pre>
+              <button type="button" class="copiar" data-copiar="./rodar.sh --janela">Copiar</button>
+            </div>
+            <p class="nota">Para sair do QEMU, pressione <kbd>Ctrl</kbd> + <kbd>A</kbd> e depois <kbd>X</kbd>. Para desligar o BoLinux corretamente, digite <code>desligar</code> no terminal.</p>
+
+            <h3>3. Gravar no pendrive (hardware real)</h3>
+            <p>Descubra o dispositivo do pendrive (<code>lsblk</code>) e substitua <code>/dev/sdX</code>:</p>
+            <div class="codigo">
+              <pre><code>sudo dd if=BoLinux.img of=/dev/sdX bs=4M conv=fsync status=progress</code></pre>
+              <button type="button" class="copiar" data-copiar="sudo dd if=BoLinux.img of=/dev/sdX bs=4M conv=fsync status=progress">Copiar</button>
+            </div>
+            <p class="nota">Todo o conteúdo do pendrive será apagado. Confira o dispositivo antes de executar.</p>
+
+            <h3>4. Primeiros passos no BoLinux</h3>
+            <p>Ao iniciar, você verá o menu do BoIniciar (caixa azul com a versão). O kernel é carregado automaticamente ao fim da contagem de 3 segundos - a entrada visível do menu é apenas informativa e <kbd>Enter</kbd> não inicia nada. Durante o boot aparece apenas <code>Configurando o 7.3.9-BoLinux</code> na tela (o kernel é silencioso e o cursor não pisca). Após o boot, o shell <code>bolsh</code> abre no console:</p>
+            <div class="codigo">
+              <pre><code>BoLinux v0.2 Build 0.18.2026
+Digite "ajuda" para ver os comandos disponíveis.
+
+BoLinux:/# ajuda</code></pre>
+            </div>
+            <p>Digite <code>ajuda</code> para ver a lista de comandos. Para abrir a interface gráfica:</p>
+            <div class="codigo">
+              <pre><code>BoLinux:/# sergra -bolsh</code></pre>
+            </div>
+            <p>Dentro da janela gráfica, pressione <kbd>F1</kbd> para voltar ao terminal, <kbd>F2</kbd> para o gerenciador de arquivos, ou clique na barra de título. Para fechar a janela, clique no X (pergunta antes) ou digite <code>sair</code>.</p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-requisitos" aria-labelledby="aba-requisitos" hidden>
+            <ul class="lista">
+              <li>Linux x86_64</li>
+              <li><code>gcc</code>, <code>make</code> e <code>binutils</code></li>
+              <li><code>qemu-system-x86</code> e <code>ovmf</code> para executar</li>
+            </ul>
+            <h3>Instalação em Debian/Ubuntu</h3>
+            <div class="codigo">
+              <pre><code>sudo apt-get install -y build-essential flex bison bc perl python3 \
+    libelf-dev qemu-system-x86 qemu-utils ovmf</code></pre>
+              <button type="button" class="copiar" data-copiar="sudo apt-get install -y build-essential flex bison bc perl python3 libelf-dev qemu-system-x86 qemu-utils ovmf">Copiar</button>
+            </div>
+            <h3>Notas</h3>
+            <ul class="lista" style="margin-top: 16px;">
+              <li>O script <code>compilar.sh</code> baixa e compila o kernel Linux 7.3.9 (já incluído no repositório).</li>
+              <li>O firmware UEFI (OVMF) é necessário para o QEMU — o BoLinux não usa BIOS legado.</li>
+              <li>Para gravar em pendrive e testar em hardware real, a máquina deve ter boot UEFI.</li>
+            </ul>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-comandos" aria-labelledby="aba-comandos" hidden>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Comando</th><th>O que faz</th></tr></thead>
+                <tbody>
+                  <tr><td><code>ajuda</code></td><td>Mostra a lista de comandos disponíveis</td></tr>
+                  <tr><td><code>limpar</code></td><td>Limpa a tela do terminal</td></tr>
+                  <tr><td><code>desligar</code></td><td>Desliga o sistema</td></tr>
+                  <tr><td><code>reiniciar</code></td><td>Reinicia o sistema</td></tr>
+                  <tr><td><code>sergra -bolsh</code></td><td>Abre o bolsh em uma janela do servidor gráfico, com barra de rolagem (o X pergunta antes de fechar; Alt Gr ou <code>sair</code> fecham direto)</td></tr>
+                  <tr><td><code>arquivos</code></td><td>Abre o gerenciador de arquivos (só existe dentro da janela do <code>sergra</code>)</td></tr>
+                  <tr><td><code>sair</code></td><td>Sai da janela do sergra (só existe dentro dela)</td></tr>
+                  <tr><td><code>boinstall</code></td><td>Instalador do BoLinux no disco (menu de terminal)</td></tr>
+                  <tr><td><code>bop listar</code></td><td>Lista todos os pacotes, com a build de cada um</td></tr>
+                  <tr><td><code>bop instalar</code></td><td>Baixa e instala um pacote de número da listagem</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <h3 style="margin-top: 30px;">Teclas de atalho no terminal</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Tecla</th><th>Ação</th></tr></thead>
+                <tbody>
+                  <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Histórico de comandos</td></tr>
+                  <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Mover cursor na linha</td></tr>
+                  <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>Início / fim da linha</td></tr>
+                  <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Apagar caractere</td></tr>
+                  <tr><td><kbd>Alt Gr</kbd></td><td>Fecha janela do sergra direto (sem perguntar)</td></tr>
+                  <tr><td><kbd>F1</kbd> / <kbd>F2</kbd></td><td>Alterna foco entre terminal e gerenciador de arquivos (no sergra)</td></tr>
+                  <tr><td>Roda do mouse</td><td>Rolagem no console de vídeo (tty1)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-estrutura" aria-labelledby="aba-estrutura" hidden>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>compilar.sh</code></td><td>Compila tudo e gera <code>BoLinux.img</code></td></tr>
+                  <tr><td><code>rodar.sh</code></td><td>Executa no QEMU, em terminal serial ou com <code>--janela</code></td></tr>
+                  <tr><td><code>gerar-pacotes.sh</code></td><td>Gera o pacote .bop do sistema e o índice assinado do repositório</td></tr>
+                  <tr><td><code>verificar-atualizado.sh</code></td><td>Verifica se o sistema compilado está sincronizado com as fontes</td></tr>
+                  <tr><td><code>sistema/</code></td><td>Código do init, do <code>bolsh</code>, do <code>sergra</code>, do <code>boinstall</code> e da biblioteca do sistema</td></tr>
+                  <tr><td><code>raiz/</code></td><td>Conteúdo do sistema raiz: configurações e usuários</td></tr>
+                  <tr><td><code>kernel/bolinux.fragmento</code></td><td>Configuração mínima do kernel</td></tr>
+                  <tr><td><code>bootloader/boiniciar/</code></td><td>Configuração do menu do BoIniciar</td></tr>
+                  <tr><td><code>BoIniciar/</code></td><td>Bootloader próprio (UEFI): código, ferramentas, testes e documentação</td></tr>
+                  <tr><td><code>UltraFS/</code></td><td>Sistema de arquivos próprio: núcleo, ferramentas, driver do kernel, testes e documentação</td></tr>
+                  <tr><td><code>linux-7.3.9/</code></td><td>Código-fonte do kernel, com o driver do UltraFS integrado na compilação</td></tr>
+                  <tr><td><code>bolinux-site/</code></td><td>Site de documentação e apresentação</td></tr>
+                  <tr><td><code>wiki/</code></td><td>Documentação técnica em Markdown</td></tr>
+                  <tr><td><code>build/</code></td><td>Artefatos de compilação (imagem, kernel, bibliotecas, pacotes)</td></tr>
+                  <tr><td><code>BoLinux-Gerenciador-de-Pacotes/</code></td><td>Biblioteca e ferramentas do formato .bop (libbopac)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <a class="docs__mais" href="https://github.com/user22-pixel/BoLinux#readme" target="_blank" rel="noopener">Ler o README completo no GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>Quer ver o código?</h2>
+        <a class="botao botao--principal" href="../projeto.html">Conhecer o projeto <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="../index.html">
+        <img src="../assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+</body>
+</html>

@@ -8,6 +8,7 @@
 #include "carregador.h"
 #include "serial.h"
 #include "log.h"
+#include "tela.h"
 
 static void imprimir(const char *texto)
 {
@@ -28,6 +29,15 @@ EFI_STATUS carregador_iniciar(const entrada_menu *entrada, ufs_leitor *leitor)
     UINTN tamanho_saida = 0;
     CHAR16 *saida = NULL;
     EFI_STATUS estado;
+
+    /* A mensagem já fica na tela antes de qualquer demora (leitura do
+     * kernel): o kernel preserva a tela do firmware até alguém escrever
+     * nela (CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER), então ela
+     * aparece no lugar do cursor piscando, sem instante de tela preta. */
+    tela_cursor(0);
+    tela_limpar(ATTR(COR_CINZA_CLARO, COR_PRETO));
+    tela_texto(0, 0, "Configurando o 7.3.9-BoLinux", ATTR(COR_CINZA_CLARO, COR_PRETO));
+    tela_atualizar();
 
     imprimir("BoIniciar: lendo o kernel do UltraFS...");
     if (ufs_ler_arquivo(leitor, entrada->kernel, &dados, &tamanho) != 0) {

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download — BoLinux</title>
+  <meta name="description" content="Baixe a imagem BoLinux.img inicializável (UEFI) ou clone o repositório para compilar do zero. Inclui instalador boinstall para disco.">
+  <meta name="theme-color" content="#0d0f0e">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="index.html" aria-label="BoLinux, início">
+        <img src="assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="recursos.html">Recursos</a>
+        <a href="projeto.html">Projeto</a>
+        <a href="download.html" class="ativo">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- Download -->
+    <section class="secao">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Download</p>
+          <h2>Leve o BoLinux com você.</h2>
+          <p>Baixe a imagem pronta ou compile tudo a partir do código-fonte.</p>
+        </header>
+        <div class="downloads">
+          <article class="download download--destaque revelar">
+            <p class="download__tipo">Imagem do sistema</p>
+            <h3>BoLinux.img</h3>
+            <p>Imagem inicializável (um único volume UltraFS) com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
+            <ul class="download__dados">
+              <li><span>Versão</span>v0.2 Build 0.18.2026</li>
+              <li><span>Tamanho</span>raiz exata (~36 MB)</li>
+              <li><span>Arquitetura</span>x86_64</li>
+            </ul>
+            <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux/raw/main/BoLinux.img">Baixar imagem</a>
+            <p style="margin-top: 20px; color: var(--texto-2);">A mesma imagem serve para pendrive/hardware real (UEFI): grave com <code>dd</code> — ela inclui a ESP FAT mínima com <code>/EFI/BOOT/BOOTX64.EFI</code> e o UltraFS.</p>
+          </article>
+          <article class="download revelar">
+            <p class="download__tipo">Código-fonte</p>
+            <h3>Clonar o repositório</h3>
+            <p>Inclui o código do sistema, os scripts <code>compilar.sh</code> e <code>rodar.sh</code> e o código-fonte do kernel.</p>
+            <div class="codigo">
+              <pre><code>git clone https://github.com/user22-pixel/BoLinux.git</code></pre>
+              <button type="button" class="copiar" data-copiar="git clone https://github.com/user22-pixel/BoLinux.git">Copiar</button>
+            </div>
+            <a class="botao" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Abrir no GitHub <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gravação no pendrive -->
+    <section class="secao secao--faixa">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Gravação</p>
+          <h2>Do arquivo ao pendrive.</h2>
+          <p>A imagem é um disco GPT completo com ESP + UltraFS. Funciona direto no QEMU ou em hardware real via UEFI.</p>
+        </header>
+        <div class="revelar">
+          <h3>Linux / macOS</h3>
+          <p style="color: var(--texto-2); margin-bottom: 12px;">Descubra o dispositivo do pendrive (<code>lsblk</code> ou <code>diskutil list</code>) e substitua <code>/dev/sdX</code>:</p>
+          <div class="codigo">
+            <pre><code>sudo dd if=BoLinux.img of=/dev/sdX bs=4M conv=fsync status=progress</code></pre>
+            <button type="button" class="copiar" data-copiar="sudo dd if=BoLinux.img of=/dev/sdX bs=4M conv=fsync status=progress">Copiar</button>
+          </div>
+          <p class="nota">Todo o conteúdo do pendrive será apagado. Confira o dispositivo antes de executar.</p>
+        </div>
+        <div class="revelar" style="margin-top: 40px;">
+          <h3>Windows</h3>
+          <p style="color: var(--texto-2); margin-bottom: 12px;">Use <a href="https://rufus.ie/" target="_blank" rel="noopener" style="color: var(--destaque);">Rufus</a>: selecione a <code>BoLinux.img</code>, esquema de partição <strong>GPT</strong>, sistema de destino <strong>UEFI (não CSM)</strong>, e inicie.</p>
+        </div>
+        <div class="revelar" style="margin-top: 40px;">
+          <h3>Verificar a gravação</h3>
+          <p style="color: var(--texto-2);">As duas partições devem aparecer:</p>
+          <div class="codigo">
+            <pre><code># Exemplo de saída do lsblk
+NAME   SIZE TYPE MOUNTPOINT
+sdX    7,5G disk
+├─sdX1  16M part   ← ESP (FAT, EFI/BOOT/BOOTX64.EFI)
+└─sdX2  18M part   ← UltraFS (sistema raiz, rótulo BOLINUX)</code></pre>
+            <button type="button" class="copiar" data-copiar="# Exemplo de saída do lsblk
+NAME   SIZE TYPE MOUNTPOINT
+sdX    7,5G disk
+├─sdX1  16M part   ← ESP (FAT, EFI/BOOT/BOOTX64.EFI)
+└─sdX2  18M part   ← UltraFS (sistema raiz, rótulo BOLINUX)">Copiar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compilação -->
+    <section class="secao">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Compilar do zero</p>
+          <h2>Quer construir sua própria imagem?</h2>
+          <p>O script <code>compilar.sh</code> faz tudo: kernel, bibliotecas, programas, bootloader e imagem final.</p>
+        </header>
+        <div class="revelar">
+          <h3>Pré-requisitos</h3>
+          <ul class="lista">
+            <li>Linux x86_64</li>
+            <li><code>gcc</code>, <code>make</code> e <code>binutils</code></li>
+            <li><code>qemu-system-x86</code> e <code>ovmf</code> para executar</li>
+          </ul>
+          <h3>Instalação em Debian/Ubuntu</h3>
+          <div class="codigo">
+            <pre><code>sudo apt-get install -y build-essential flex bison bc perl python3 \
+    libelf-dev qemu-system-x86 qemu-utils ovmf</code></pre>
+            <button type="button" class="copiar" data-copiar="sudo apt-get install -y build-essential flex bison bc perl python3 libelf-dev qemu-system-x86 qemu-utils ovmf">Copiar</button>
+          </div>
+          <h3>Compilar e rodar</h3>
+          <div class="codigo">
+            <pre><code><span class="coment"># 1. Compilar tudo e gerar BoLinux.img (precisa de root para montar)</span>
+sudo ./compilar.sh
+
+<span class="coment"># 2. Inicializar no QEMU</span>
+./rodar.sh --janela   <span class="coment"># abre a janela gráfica</span>
+./rodar.sh            <span class="coment"># console serial no terminal</span></code></pre>
+            <button type="button" class="copiar" data-copiar="sudo ./compilar.sh">Copiar compilação</button>
+            <button type="button" class="copiar" data-copiar="./rodar.sh --janela">Copiar execução</button>
+          </div>
+          <p class="nota">Para sair do QEMU, pressione <kbd>Ctrl</kbd> + <kbd>A</kbd> e depois <kbd>X</kbd>. Para desligar o BoLinux corretamente, digite <code>desligar</code> no terminal.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>Pronto para testar?</h2>
+        <a class="botao botao--principal" href="documentacao/inicio-rapido.html">Início rápido <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="index.html">
+        <img src="assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="download.html">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

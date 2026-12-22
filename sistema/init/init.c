@@ -369,24 +369,11 @@ static int iniciar_todos_os_terminais(void)
     return iniciados;
 }
 
-/* Única mensagem visível do boot: o kernel já é silencioso com "quiet"
- * (só erros aparecem) e o init mostra esta linha até o shell abrir.
- * A escrita vai direto no console de vídeo: a saída padrão do init é o
- * console serial (console=ttyS0 é o último da linha de comando). */
-static void exibir_configuracao(void)
-{
-    static const char texto[] = "Configurando o 7.3.9-BoLinux\n";
-    int tela = open("/dev/tty0", O_WRONLY | O_NOCTTY);
-
-    if (tela >= 0) {
-        ssize_t escrito = write(tela, texto, sizeof texto - 1);
-        (void)escrito;
-        close(tela);
-    }
-
-    printf("%s", texto);
-    fflush(stdout);
-}
+/* A mensagem "Configurando o 7.3.9-BoLinux" é desenhada pelo BoIniciar
+ * antes de iniciar o kernel e permanece na tela durante todo o boot (o
+ * console de vídeo do kernel usa CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER
+ * e só assume a tela quando o shell escreve nela). O init não precisa
+ * exibi-la de novo. */
 
 int main(void)
 {
@@ -408,7 +395,6 @@ int main(void)
         fprintf(stderr, "[init] aviso: não foi possível definir o nome da máquina: %s\n",
                 strerror(errno));
 
-    exibir_configuracao();
     preparar_sistemas_de_arquivos();
     iniciar_rodamouse();
 

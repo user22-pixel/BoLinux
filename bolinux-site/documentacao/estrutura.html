@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estrutura — Documentação — BoLinux</title>
+  <meta name="description" content="Estrutura do repositório BoLinux: diretórios principais, scripts de build, código do sistema, bootloader, kernel, UltraFS e gerenciador de pacotes.">
+  <meta name="theme-color" content="#0d0f0e">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="../index.html" aria-label="BoLinux, início">
+        <img src="../assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="../recursos.html">Recursos</a>
+        <a href="../projeto.html">Projeto</a>
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html" class="ativo">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <nav class="secao" style="padding-top: 60px; padding-bottom: 20px;" aria-label="Navegação da documentação">
+      <div class="container">
+        <div class="abas" role="tablist" aria-label="Tópicos da documentação">
+          <button role="tab" id="aba-inicio" aria-controls="painel-inicio" aria-selected="false" tabindex="-1">Início rápido</button>
+          <button role="tab" id="aba-requisitos" aria-controls="painel-requisitos" aria-selected="false" tabindex="-1">Requisitos</button>
+          <button role="tab" id="aba-comandos" aria-controls="painel-comandos" aria-selected="false" tabindex="-1">Comandos</button>
+          <button role="tab" id="aba-estrutura" aria-controls="painel-estrutura" aria-selected="true" tabindex="0">Estrutura</button>
+        </div>
+      </div>
+    </nav>
+
+    <section class="secao" style="padding-top: 20px;">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Documentação</p>
+          <h2>Estrutura do repositório.</h2>
+          <p>Visão geral dos diretórios e arquivos principais do BoLinux.</p>
+        </header>
+
+        <div class="docs revelar">
+          <div class="painel" role="tabpanel" id="painel-inicio" aria-labelledby="aba-inicio" hidden>
+            <p><a href="inicio-rapido.html">← Voltar ao Início rápido</a></p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-requisitos" aria-labelledby="aba-requisitos" hidden>
+            <p><a href="requisitos.html">← Voltar a Requisitos</a></p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-comandos" aria-labelledby="aba-comandos" hidden>
+            <p><a href="comandos.html">← Voltar a Comandos</a></p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-estrutura" aria-labelledby="aba-estrutura">
+            <h3>Raiz do repositório</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Descrição</th></tr></thead>
+                <tbody>
+                  <tr><td><code>compilar.sh</code></td><td>Script principal: compila kernel, bibliotecas, programas, bootloader e gera <code>BoLinux.img</code></td></tr>
+                  <tr><td><code>rodar.sh</code></td><td>Executa a imagem no QEMU (terminal serial ou <code>--janela</code> para gráficos)</td></tr>
+                  <tr><td><code>gerar-pacotes.sh</code></td><td>Gera o pacote <code>.bop</code> do sistema e o índice assinado do repositório</td></tr>
+                  <tr><td><code>verificar-atualizado.sh</code></td><td>Verifica se o sistema compilado (<code>build/</code>) está sincronizado com as fontes</td></tr>
+                  <tr><td><code>BoLinux.img</code></td><td>Imagem de disco final (UEFI GPT + ESP FAT + UltraFS) — pronta para QEMU ou <code>dd</code> no pendrive</td></tr>
+                  <tr><td><code>disco-instalacao.img</code></td><td>Disco extra de 1 GB usado pelo QEMU como alvo do <code>boinstall</code> (persiste entre execuções)</td></tr>
+                  <tr><td><code>LICENSE</code></td><td>Licença GPL-2.0</td></tr>
+                  <tr><td><code>README.md</code></td><td>Documentação principal do projeto</td></tr>
+                  <tr><td><code>futuro.txt</code></td><td>Notas de desenvolvimento / roadmap</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Código do sistema (<code>sistema/</code>)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>sistema/init/</code></td><td>Processo <code>iniciar</code> (PID 1): monta <code>/dis</code> e <code>/info</code>, detecta modo ao vivo/instalado, abre terminais</td></tr>
+                  <tr><td><code>sistema/bolsh/</code></td><td>Shell <code>bolsh</code>: <code>bolsh.c</code> (loop principal), <code>tabela.c</code> (tabela de comandos), <code>comandos/</code> (cada comando interno em .c separado)</td></tr>
+                  <tr><td><code>sistema/sergra/</code></td><td>Servidor gráfico: janelas, framebuffer UEFI, terminal embutido, gerenciador de foco, <code>arquivos.c</code> (gerenciador de arquivos)</td></tr>
+                  <tr><td><code>sistema/boinstall/</code></td><td>Instalador: particionamento GPT, formatação ESP+UltraFS, cópia do sistema, configuração de boot</td></tr>
+                  <tr><td><code>sistema/biblioteca/</code></td><td>Bibliotecas do sistema (<code>.bib</code>): <code>versao.c/h</code>, <code>terminal.c</code>, <code>grafica.c</code>, <code>disco.c</code>, <code>rede.c</code>, <code>pacote.c</code>, <code>carregador</code> (ajuste de SONAME/NEEDED)</td></tr>
+                  <tr><td><code>sistema/arquivos/</code></td><td>Programa <code>arquivos</code> (gerenciador gráfico nativo)</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Bootloader (<code>BoIniciar/</code>)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>BoIniciar/src/</code></td><td>Código UEFI do bootloader: menu estilo SYSLINUX, leitura do UltraFS, carregamento do kernel</td></tr>
+                  <tr><td><code>BoIniciar/bin/</code></td><td>Artefato compilado: <code>BoIniciar.efi</code> (copiado para <code>/EFI/BOOT/BOOTX64.EFI</code> na ESP)</td></tr>
+                  <tr><td><code>BoIniciar/docs/</code></td><td>Documentação do formato <code>boiniciar.conf</code></td></tr>
+                  <tr><td><code>BoIniciar/testes/</code></td><td>Testes unitários e de integração (configuração, leitor UltraFS)</td></tr>
+                  <tr><td><code>bootloader/boiniciar/boiniciar.conf</code></td><td>Configuração do menu (rótulo, timeout, entradas, kernel, linha de comando)</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Sistema de arquivos (<code>UltraFS/</code>)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>UltraFS/include/</code></td><td>Cabeçalhos públicos da biblioteca e estruturas em disco</td></tr>
+                  <tr><td><code>UltraFS/nucleo/</code></td><td>Implementação do sistema de arquivos: superbloco, inodes, diretórios, arquivos, extensões, journal, CRC32C, bitmap, volume</td></tr>
+                  <tr><td><code>UltraFS/ferramentas/</code></td><td>Utilitários de usuário: <code>mkfs.ultrafs</code>, <code>ultrafs</code> (ls, cat, stat, tree, mkdir, rm, chmod, gravar, extrair, popular), <code>ultrafs-expandir</code>, <code>fsck.ultrafs</code></td></tr>
+                  <tr><td><code>UltraFS/kernel/</code></td><td>Driver do kernel Linux (<code>fs/ultrafs/</code>), integrado na compilação do kernel via <code>make kernel</code></td></tr>
+                  <tr><td><code>UltraFS/testes/</code></td><td>Testes do núcleo, CRC32C, journal</td></tr>
+                  <tr><td><code>UltraFS/docs/</code></td><td>Documentação do formato em disco</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Kernel (<code>linux-7.3.9/</code> e <code>kernel/</code>)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>linux-7.3.9/</code></td><td>Código-fonte completo do Linux 7.3.9 (já inclui o driver UltraFS em <code>fs/ultrafs/</code>)</td></tr>
+                  <tr><td><code>kernel/bolinux.fragmento</code></td><td>Fragmento de configuração (<code>Kconfig</code>) aplicado sobre <code>tinyconfig</code>: habilita UEFI, UltraFS, rede, framebuffer, etc.</td></tr>
+                  <tr><td><code>build/kernel/</code></td><td>Diretório de build out-of-tree (<code>O=build/kernel</code>), onde o kernel é compilado</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Gerenciador de pacotes (<code>BoLinux-Gerenciador-de-Pacotes/</code>)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>src/</code></td><td>Biblioteca <code>libbopac.a</code>: parsing de pacotes, índice, assinaturas, SHA-256, download HTTP/HTTPS</td></tr>
+                  <tr><td><code>ferramentas/</code></td><td>CLI tools: <code>empacotar</code>, <code>gerar-indice</code>, <code>gerar-chave</code>, <code>assinar</code></td></tr>
+                  <tr><td><code>testes/</code></td><td>Testes unitários (versão, formato, SHA-256, URL, pacote) e integração (servidor HTTP/HTTPS local com retomada)</td></tr>
+                  <tr><td><code>releases/</code></td><td>Pacotes publicados (<code>bolinux-0.2-*.bop</code>) + índice assinado + chave pública</td></tr>
+                  <tr><td><code>chaves/</code></td><td>Par de chaves Ed25519 do repositório (<code>principal.privada.pem</code>, <code>principal.publica.pem</code>)</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Artefatos de build (<code>build/</code>)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
+                <tbody>
+                  <tr><td><code>build/arvore/</code></td><td>Árvore do sistema raiz pronta para popular o UltraFS: <code>iniciar</code>, <code>programas/</code>, <code>bib/</code>, <code>inicio/</code></td></tr>
+                  <tr><td><code>build/bibliotecas/</code></td><td>Bibliotecas <code>.bib</code> compiladas (copiadas para <code>build/arvore/bib/</code>)</td></tr>
+                  <tr><td><code>build/kernel/</code></td><td>Build do kernel (<code>arch/x86/boot/bzImage</code>)</td></tr>
+                  <tr><td><code>build/integracao/</code></td><td>Arquivos para a imagem final: <code>boiniciar.conf</code></td></tr>
+                  <tr><td><code>build/pacotes/</code></td><td>Estágio de empacotamento (<code>bolinux/PACOTE</code> + arquivos)</td></tr>
+                  <tr><td><code>build/repositorio/</code></td><td>Pacotes <code>.bop</code> gerados + <code>indice.bop</code> assinado</td></tr>
+                  <tr><td><code>build/raiz.ufs</code></td><td>Volume UltraFS da raiz do sistema (populado a partir de <code>build/arvore/</code>)</td></tr>
+                  <tr><td><code>build/esp.img</code></td><td>Imagem da ESP FAT (16 MB) com <code>EFI/BOOT/BOOTX64.EFI</code></td></tr>
+                  <tr><td><code>build/OVMF_VARS.fd</code></td><td>Cópia gravável das variáveis NVRAM do OVMF para o QEMU</td></tr>
+                  <tr><td><code>build/.compilado</code></td><td>Marcador de timestamp da última compilação bem-sucedida</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Documentação técnica (<code>wiki/</code>)</h3>
+            <p>Arquivos Markdown com documentação detalhada de cada subsistema:</p>
+            <ul class="lista">
+              <li><code>visao-geral.md</code> — resumo do projeto e versão</li>
+              <li><code>arquitetura.md</code> — camadas e componentes</li>
+              <li><code>iniciacao.md</code> — sequência de boot (BoIniciar → kernel → init → shell)</li>
+              <li><code>compilacao.md</code> — detalhes do <code>compilar.sh</code></li>
+              <li><code>execucao.md</code> — como rodar no QEMU e hardware real</li>
+              <li><code>instalacao.md</code> — <code>boinstall</code> e instalação em disco</li>
+              <li><code>instalador.md</code> — detalhes do instalador</li>
+              <li><code>comandos.md</code> — referência do <code>bolsh</code></li>
+              <li><code>bibliotecas.md</code> — formato <code>.bib</code> e carregador</li>
+              <li><code>ultrafs.md</code> — formato em disco, journal, CRC32C</li>
+              <li><code>rede-e-pacotes.md</code> — <code>librede</code>, <code>libpacote</code>, formato <code>.bop</code></li>
+              <li><code>modo-ao-vivo.md</code> — funcionamento do modo live (RAM)</li>
+              <li><code>interface-grafica.md</code> — <code>sergra</code>, janelas, <code>arquivos</code></li>
+              <li><code>kernel-minimo.md</code> — configuração do kernel</li>
+              <li><code>dependencias.md</code> — ferramentas necessárias</li>
+              <li><code>desenvolvimento.md</code> — guia para contribuir</li>
+              <li><code>solucao-de-problemas.md</code> — problemas comuns</li>
+              <li><code>glossario.md</code> — termos do projeto</li>
+              <li><code>perguntas-frequentes.md</code> — FAQ</li>
+            </ul>
+          </div>
+        </div>
+
+        <a class="docs__mais" href="https://github.com/user22-pixel/BoLinux#readme" target="_blank" rel="noopener">Ler o README completo no GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>Voltar ao início?</h2>
+        <a class="botao botao--principal" href="../index.html">Início <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="../index.html">
+        <img src="../assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+</body>
+</html>

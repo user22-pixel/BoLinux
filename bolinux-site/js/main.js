@@ -6,6 +6,11 @@
   doc.classList.add('js');
   var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* ---------- Detectar página atual para link ativo ---------- */
+  var caminho = window.location.pathname.split('/').pop() || 'index.html';
+  // Normaliza: remove query/hash, trata index.html como raiz
+  if (caminho === 'index.html' || caminho === '') caminho = 'index.html';
+
   /* ---------- Topo e menu ---------- */
   var topo = document.getElementById('topo');
   var menu = document.getElementById('menu');
@@ -38,25 +43,45 @@
     if (e.key === 'Escape') fecharMenu();
   });
 
-  /* ---------- Link ativo do menu ---------- */
-  var links = Array.prototype.slice.call(menu.querySelectorAll('a[href^="#"]'));
-  if ('IntersectionObserver' in window) {
+  /* ---------- Link ativo do menu principal ---------- */
+  var linksMenu = Array.prototype.slice.call(menu.querySelectorAll('a[href]'));
+  linksMenu.forEach(function (link) {
+    var href = link.getAttribute('href');
+    // Ignora links externos e GitHub
+    if (href.startsWith('http') || href.startsWith('#')) return;
+    // Normaliza href
+    var hrefArquivo = href.split('/').pop() || 'index.html';
+    if (hrefArquivo === 'index.html' && caminho === 'index.html') {
+      link.classList.add('ativo');
+    } else if (hrefArquivo !== 'index.html' && caminho.startsWith(hrefArquivo.replace('.html', ''))) {
+      // Para páginas dentro de documentacao/ (inicio-rapido, requisitos, etc.)
+      link.classList.add('ativo');
+    } else if (hrefArquivo === caminho) {
+      link.classList.add('ativo');
+    }
+  });
+
+  /* ---------- Link ativo por scroll (só na home com seções) ---------- */
+  var linksScroll = Array.prototype.slice.call(menu.querySelectorAll('a[href^="#"]'));
+  if (linksScroll.length > 0 && 'IntersectionObserver' in window) {
     var observaSecao = new IntersectionObserver(function (entradas) {
       entradas.forEach(function (entrada) {
         if (!entrada.isIntersecting) return;
-        links.forEach(function (link) {
+        linksScroll.forEach(function (link) {
           link.classList.toggle('ativo', link.getAttribute('href') === '#' + entrada.target.id);
         });
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
-    links.forEach(function (link) {
+    linksScroll.forEach(function (link) {
       var alvo = document.querySelector(link.getAttribute('href'));
       if (alvo) observaSecao.observe(alvo);
     });
     var inicio = document.getElementById('inicio');
-    new IntersectionObserver(function (entradas) {
-      if (entradas[0].isIntersecting) links.forEach(function (l) { l.classList.remove('ativo'); });
-    }, { rootMargin: '-45% 0px -50% 0px' }).observe(inicio);
+    if (inicio) {
+      new IntersectionObserver(function (entradas) {
+        if (entradas[0].isIntersecting) linksScroll.forEach(function (l) { l.classList.remove('ativo'); });
+      }, { rootMargin: '-45% 0px -50% 0px' }).observe(inicio);
+    }
   }
 
   /* ---------- Animação de entrada ---------- */
@@ -80,7 +105,7 @@
     revelar.forEach(function (el) { el.classList.add('visivel'); });
   }
 
-  /* ---------- Bola do início acompanha o ponteiro ---------- */
+  /* ---------- Bola do início acompanha o ponteiro (só na home) ---------- */
   var bola = document.querySelector('.inicio__bola');
   if (bola && !semMovimento && window.matchMedia('(pointer: fine)').matches) {
     window.addEventListener('pointermove', function (e) {
@@ -132,7 +157,8 @@
       var ativa = outra === aba;
       outra.setAttribute('aria-selected', ativa ? 'true' : 'false');
       outra.tabIndex = ativa ? 0 : -1;
-      document.getElementById(outra.getAttribute('aria-controls')).hidden = !ativa;
+      var painel = document.getElementById(outra.getAttribute('aria-controls'));
+      if (painel) painel.hidden = !ativa;
     });
     if (focar) aba.focus();
   }
@@ -147,5 +173,21 @@
       if (destino) { e.preventDefault(); abrirAba(destino, true); }
     });
   });
+
+  /* ---------- Ativar aba correta na documentação baseado na URL ---------- */
+  if (abas.length > 0) {
+    var hash = window.location.hash.slice(1); // remove #
+    var mapaAbas = {
+      'inicio-rapido': 'aba-inicio',
+      'requisitos': 'aba-requisitos',
+      'comandos': 'aba-comandos',
+      'estrutura': 'aba-estrutura'
+    };
+    var abaAlvoId = mapaAbas[hash] || (caminho === 'inicio-rapido.html' ? 'aba-inicio' : null);
+    if (abaAlvoId) {
+      var abaAlvo = document.getElementById(abaAlvoId);
+      if (abaAlvo) abrirAba(abaAlvo, false);
+    }
+  }
 
 })();

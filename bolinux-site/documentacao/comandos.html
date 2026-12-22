@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comandos — Documentação — BoLinux</title>
+  <meta name="description" content="Lista de comandos do shell bolsh: ajuda, limpar, desligar, reiniciar, sergra, boinstall, bop e teclas de atalho.">
+  <meta name="theme-color" content="#0d0f0e">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="../index.html" aria-label="BoLinux, início">
+        <img src="../assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="../recursos.html">Recursos</a>
+        <a href="../projeto.html">Projeto</a>
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html" class="ativo">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <nav class="secao" style="padding-top: 60px; padding-bottom: 20px;" aria-label="Navegação da documentação">
+      <div class="container">
+        <div class="abas" role="tablist" aria-label="Tópicos da documentação">
+          <button role="tab" id="aba-inicio" aria-controls="painel-inicio" aria-selected="false" tabindex="-1">Início rápido</button>
+          <button role="tab" id="aba-requisitos" aria-controls="painel-requisitos" aria-selected="false" tabindex="-1">Requisitos</button>
+          <button role="tab" id="aba-comandos" aria-controls="painel-comandos" aria-selected="true" tabindex="0">Comandos</button>
+          <button role="tab" id="aba-estrutura" aria-controls="painel-estrutura" aria-selected="false" tabindex="-1">Estrutura</button>
+        </div>
+      </div>
+    </nav>
+
+    <section class="secao" style="padding-top: 20px;">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Documentação</p>
+          <h2>Comandos do bolsh e teclas de atalho.</h2>
+          <p>O shell do BoLinux roda em espaço de usuário, separado do kernel.</p>
+        </header>
+
+        <div class="docs revelar">
+          <div class="painel" role="tabpanel" id="painel-inicio" aria-labelledby="aba-inicio" hidden>
+            <p><a href="inicio-rapido.html">← Voltar ao Início rápido</a></p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-requisitos" aria-labelledby="aba-requisitos" hidden>
+            <p><a href="requisitos.html">← Voltar a Requisitos</a></p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-comandos" aria-labelledby="aba-comandos">
+            <h3>Comandos internos do bolsh</h3>
+            <p>Digite <code>ajuda</code> no shell para ver esta lista a qualquer momento.</p>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Comando</th><th>Descrição</th></tr></thead>
+                <tbody>
+                  <tr><td><code>ajuda</code></td><td>Mostra a lista de comandos disponíveis com breve descrição</td></tr>
+                  <tr><td><code>limpar</code></td><td>Limpa a tela do terminal (equivalente a <code>clear</code>)</td></tr>
+                  <tr><td><code>desligar</code></td><td>Desliga o sistema corretamente (envia ACPI power off)</td></tr>
+                  <tr><td><code>reiniciar</code></td><td>Reinicia o sistema (envia ACPI reboot)</td></tr>
+                  <tr><td><code>sergra -bolsh</code></td><td>Abre o bolsh em uma janela do servidor gráfico (framebuffer UEFI). A janela tem barra de título arrastável, canto redimensionável, barra de rolagem automática (roda do mouse, Page Up/Down). O botão X pergunta antes de fechar (diálogo Sim/Não). O comando <code>sair</code> ou a tecla <kbd>Alt Gr</kbd> fecham direto.</td></tr>
+                  <tr><td><code>arquivos</code></td><td>Abre o gerenciador de arquivos (só existe dentro da janela do <code>sergra</code>).</td></tr>
+                  <tr><td><code>sair</code></td><td>Sai da janela do <code>sergra</code> e volta ao console de texto. Só existe dentro da janela gráfica.</td></tr>
+                  <tr><td><code>boinstall</code></td><td>Instalador do BoLinux no disco. Menu de terminal estilo archinstall: escolhe o disco, confirma, cria ESP + partição UltraFS, copia o sistema e deixa o disco inicializável (raiz por PARTUUID).</td></tr>
+                  <tr><td><code>bop listar</code></td><td>Lista todos os pacotes disponíveis no repositório remoto, mostrando nome, versão, build e descrição.</td></tr>
+                  <tr><td><code>bop instalar &lt;n&gt;</code></td><td>Baixa e instala o pacote de número <code>n</code> (da listagem do <code>bop listar</code>). Suporta retomada de download (Range) e reaproveita cache em <code>/cache</code>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Teclas de atalho no terminal (bolsh)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Tecla</th><th>Ação</th></tr></thead>
+                <tbody>
+                  <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Navega no histórico de comandos</td></tr>
+                  <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Move o cursor na linha de edição</td></tr>
+                  <tr><td><kbd>Home</kbd></td><td>Vai para o início da linha</td></tr>
+                  <tr><td><kbd>End</kbd></td><td>Vai para o fim da linha</td></tr>
+                  <tr><td><kbd>Delete</kbd></td><td>Apaga o caractere à frente do cursor</td></tr>
+                  <tr><td><kbd>Backspace</kbd></td><td>Apaga o caractere atrás do cursor</td></tr>
+                  <tr><td><kbd>Ctrl</kbd> + <kbd>L</kbd></td><td>Limpa a tela (equivalente a <code>limpar</code>)</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Teclas de atalho no servidor gráfico (sergra)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Tecla / Ação</th><th>Função</th></tr></thead>
+                <tbody>
+                  <tr><td>Arrastar a barra de título</td><td>Move a janela</td></tr>
+                  <tr><td>Arrastar o canto inferior direito</td><td>Redimensiona a janela (o terminal acompanha o tamanho)</td></tr>
+                  <tr><td>Roda do mouse / <kbd>Page Up</kbd> / <kbd>Page Down</kbd></td><td>Rolagem do buffer do terminal na janela</td></tr>
+                  <tr><td>Botão <strong>X</strong> na barra de título</td><td>Pergunta antes de fechar (diálogo Sim/Não)</td></tr>
+                  <tr><td>Comando <code>sair</code></td><td>Fecha a janela e volta ao console de texto direto</td></tr>
+                  <tr><td><kbd>Alt Gr</kbd> (tecla à direita da barra de espaço)</td><td>Fecha a janela direto (sem perguntar)</td></tr>
+                  <tr><td><kbd>F1</kbd></td><td>Foca no terminal (painel esquerdo)</td></tr>
+                  <tr><td><kbd>F2</kbd></td><td>Foca no gerenciador de arquivos (painel direito, se aberto)</td></tr>
+                  <tr><td>Clique na aba/painel</td><td>Alterna foco entre terminal e gerenciador de arquivos</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Console de vídeo (tty1)</h3>
+            <div class="tabela-rolagem">
+              <table>
+                <thead><tr><th>Ação</th><th>Como fazer</th></tr></thead>
+                <tbody>
+                  <tr><td>Rolagem do buffer</td><td>Roda do mouse (para cima/baixo)</td></tr>
+                  <tr><td>Alternar para console serial</td><td>No QEMU com <code>-nographic</code>, o console serial é o terminal do host</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3 style="margin-top: 30px;">Gerenciador de arquivos (arquivos)</h3>
+            <p>Aberto dentro do <code>sergra -bolsh</code> pressionando <kbd>F2</kbd> ou clicando na aba. Três áreas:</p>
+            <ul class="lista">
+              <li><strong>Sistema (<code>/</code>)</strong> — protegido, só leitura no modo ao vivo</li>
+              <li><strong>Usuário (<code>/usuario</code>)</strong> — pessoal, preservado nas atualizações</li>
+              <li><strong>Atualizações (<code>/cache</code>)</strong> — pacotes baixados, com exclusão segura</li>
+            </ul>
+            <p>Navegação: clique nas pastas para entrar, clique no nome do arquivo/pasta para ver detalhes (nome, tipo, tamanho, data).</p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-estrutura" aria-labelledby="aba-estrutura" hidden>
+            <p><a href="estrutura.html">Ir para Estrutura →</a></p>
+          </div>
+        </div>
+
+        <a class="docs__mais" href="https://github.com/user22-pixel/BoLinux#readme" target="_blank" rel="noopener">Ler o README completo no GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>Quer ver a estrutura do repositório?</h2>
+        <a class="botao botao--principal" href="estrutura.html">Estrutura <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="../index.html">
+        <img src="../assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+</body>
+</html>

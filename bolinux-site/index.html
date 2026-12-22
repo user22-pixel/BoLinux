@@ -20,7 +20,7 @@
 
   <header class="topo" id="topo">
     <div class="container topo__linha">
-      <a class="marca" href="#inicio" aria-label="BoLinux, início">
+      <a class="marca" href="index.html" aria-label="BoLinux, início">
         <img src="assets/logo.svg" alt="" width="28" height="28">
         <span>BoLinux</span>
       </a>
@@ -28,10 +28,10 @@
         <span></span><span></span>
       </button>
       <nav class="menu" id="menu" aria-label="Principal">
-        <a href="#recursos">Recursos</a>
-        <a href="#projeto">Projeto</a>
-        <a href="#download">Download</a>
-        <a href="#documentacao">Documentação</a>
+        <a href="recursos.html">Recursos</a>
+        <a href="projeto.html">Projeto</a>
+        <a href="download.html">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
         <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
@@ -43,11 +43,11 @@
       <div class="inicio__bola" aria-hidden="true"></div>
       <div class="container inicio__grade">
         <div class="inicio__texto">
-          <p class="selo revelar"><span class="selo__ponto"></span> v0.2 · Build 0.17.2026</p>
+          <p class="selo revelar"><span class="selo__ponto"></span> v0.2 · Build 0.18.2026</p>
           <h1 class="revelar">Bo<span>Linux</span></h1>
-          <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero sobre o UltraFS - o sistema de arquivos próprio - e um shell próprio que fala português.</p>
+          <p class="inicio__resumo revelar">Uma distribuição Linux independente, mínima e modular. Kernel enxuto, sistema raiz construído do zero sobre o UltraFS — o sistema de arquivos próprio — e um shell próprio que fala português.</p>
           <div class="inicio__acoes revelar">
-            <a class="botao botao--principal" href="#download">Baixar o BoLinux</a>
+            <a class="botao botao--principal" href="download.html">Baixar o BoLinux</a>
             <a class="botao" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Ver no GitHub <span aria-hidden="true">↗</span></a>
           </div>
           <dl class="fatos revelar">
@@ -59,13 +59,13 @@
       </div>
     </section>
 
-    <!-- Recursos -->
-    <section class="secao" id="recursos">
+    <!-- Visão geral rápida com links para as páginas -->
+    <section class="secao">
       <div class="container">
         <header class="secao__cabeca revelar">
-          <p class="rotulo">Recursos</p>
-          <h2>Pequeno por dentro, claro por fora.</h2>
-          <p>Cada parte do BoLinux foi escrita para ser lida e entendida. Nada entra no sistema sem motivo.</p>
+          <p class="rotulo">Visão geral</p>
+          <h2>O que o BoLinux tem.</h2>
+          <p>Cada parte foi escrita para ser lida e entendida. Clique para ver os detalhes.</p>
         </header>
         <div class="recursos">
           <article class="recurso revelar">
@@ -76,7 +76,7 @@
           <article class="recurso revelar">
             <span class="recurso__num">02</span>
             <h3>Sistema raiz do zero</h3>
-            <p>O processo <code>iniciar</code> (PID 1) monta <code>/dis</code> e <code>/info</code> e abre os terminais. Sem initramfs. No modo ao vivo o sistema roda na RAM e a imagem nunca é gravada.</p>
+            <p>O processo <code>iniciar</code> (PID 1) monta <code>/dis</code> e <code>/info</code> e abre os terminais. Sem initramfs. No modo ao vivo o sistema roda na RAM.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">03</span>
@@ -91,188 +91,38 @@
           <article class="recurso revelar">
             <span class="recurso__num">05</span>
             <h3>Servidor gráfico com janelas</h3>
-            <p>O <code>sergra -bolsh</code> abre uma janela com o shell dentro, desenhada no framebuffer do firmware UEFI. A janela se move, redimensiona e fecha no X, voltando ao texto. Dentro dela, <code>arquivos</code> abre a segunda janela do ambiente, com foco alternável (clique ou F1/F2) entre as duas.</p>
+            <p>O <code>sergra -bolsh</code> abre uma janela com o shell dentro, desenhada no framebuffer do firmware UEFI. A janela se move, redimensiona e fecha no X, voltando ao texto.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">11</span>
-            <h3>Arquivos</h3>
-            <p>Gerenciador de arquivos gráfico do BoLinux: área Sistema (<code>/</code>, protegida), área Usuário (<code>/usuario</code>, pessoal e preservada nas atualizações) e área Atualizações (<code>/cache</code>, com exclusão segura dos pacotes baixados). Navegação por pastas e detalhes dos itens.</p>
+            <h3>Gerenciador de arquivos</h3>
+            <p>Área Sistema (<code>/</code>, protegida), área Usuário (<code>/usuario</code>, pessoal e preservada nas atualizações) e área Atualizações (<code>/cache</code>, com exclusão segura).</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">06</span>
             <h3>Instalador no disco</h3>
-            <p>O <code>boinstall</code> cria a ESP com o bootloader e a partição UltraFS, grava o sistema padrão da imagem e deixa o disco inicializável (raiz encontrada por <code>PARTUUID</code>), por um menu de terminal.</p>
+            <p>O <code>boinstall</code> cria a ESP com o bootloader e a partição UltraFS, grava o sistema padrão da imagem e deixa o disco inicializável por <code>PARTUUID</code>.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">07</span>
             <h3>Boot próprio: BoIniciar</h3>
-            <p>Bootloader próprio do BoLinux, por UEFI, com o menu clássico do SYSLINUX recriado: ele lê o kernel direto do UltraFS - a ESP FAT só carrega o <code>.efi</code>, nunca o sistema.</p>
+            <p>Bootloader próprio por UEFI, com o menu clássico do SYSLINUX recriado: lê o kernel direto do UltraFS — a ESP FAT só carrega o <code>.efi</code>.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">08</span>
             <h3>Vídeo e serial</h3>
-            <p>Console de vídeo em <code>tty1</code> (a roda do mouse rola o texto) e console serial em <code>ttyS0</code>, com firmware UEFI (OVMF no QEMU), sem BIOS legado. Testado também em hardware real: notebook Samsung 750XGK, iniciado por pendrive UEFI.</p>
+            <p>Console de vídeo em <code>tty1</code> (roda do mouse rola) e console serial em <code>ttyS0</code>, com firmware UEFI. Testado em hardware real.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">10</span>
             <h3>UltraFS</h3>
-            <p>Sistema de arquivos próprio do BoLinux, projetado do zero: assinatura <code>ULTRAFS</code>, blocos de 4096 bytes, CRC32C, extensões, journal próprio e expansão para todo o disco na instalação.</p>
+            <p>Sistema de arquivos próprio: assinatura <code>ULTRAFS</code>, blocos de 4096 bytes, CRC32C, extensões, journal próprio e expansão para todo o disco na instalação.</p>
           </article>
           <article class="recurso revelar">
             <span class="recurso__num">09</span>
             <h3>Rede e pacotes</h3>
-            <p>Pilha TCP/IP com endereço automático (DHCP) e bibliotecas de sistema para rede (<code>librede.bib</code>, com HTTPS) e pacotes <code>.bop</code> (<code>libpacote.bib</code>). O <code>bop</code> baixa o índice assinado e os pacotes direto do repositório na internet.</p>
+            <p>Pilha TCP/IP com DHCP e bibliotecas para rede (<code>librede.bib</code>, com HTTPS) e pacotes <code>.bop</code> (<code>libpacote.bib</code>).</p>
           </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Projeto -->
-    <section class="secao secao--faixa" id="projeto">
-      <div class="container projeto">
-        <div class="projeto__texto revelar">
-          <p class="rotulo">O projeto</p>
-          <h2>Uma primeira versão real e funcional, com espaço para crescer.</h2>
-          <p>O BoLinux não deriva de outra distribuição. Ele usa o kernel Linux sem modificações no código-fonte e constrói todo o resto: o init, o shell, as bibliotecas, o servidor gráfico e o instalador.</p>
-          <p>O shell é iniciado pelo init por <code>execve</code> e toda a comunicação com o kernel acontece por chamadas de sistema. É um sistema para estudar, executar e modificar.</p>
-          <div class="limites">
-            <h3>Limitações da v0.2</h3>
-            <ul>
-              <li>Sem rede, interface gráfica completa ou multiusuário.</li>
-              <li>O shell não tem pipes nem redirecionamento.</li>
-              <li>O <code>boinstall</code> funciona só no sistema ao vivo, com ESP + partição UltraFS (expandida na instalação) e UEFI.</li>
-            </ul>
-          </div>
-        </div>
-        <ol class="fluxo revelar" aria-label="Sequência de inicialização">
-          <li><span class="fluxo__passo">Boot</span><strong>BoIniciar</strong><em>Menu azul com a versão do sistema, lendo o UltraFS</em></li>
-          <li><span class="fluxo__passo">Kernel</span><strong>Linux 7.3.9-BoLinux</strong><em>Configuração mínima, sem módulos</em></li>
-          <li><span class="fluxo__passo">PID 1</span><strong>iniciar</strong><em>Modo ao vivo (RAM) ou instalado, e os terminais</em></li>
-          <li><span class="fluxo__passo">Usuário</span><strong>bolsh</strong><em>Shell interativo com bibliotecas .bib</em></li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- Download -->
-    <section class="secao" id="download">
-      <div class="container">
-        <header class="secao__cabeca revelar">
-          <p class="rotulo">Download</p>
-          <h2>Leve o BoLinux com você.</h2>
-          <p>Baixe a imagem pronta ou compile tudo a partir do código-fonte.</p>
-        </header>
-        <div class="downloads">
-          <article class="download download--destaque revelar">
-            <p class="download__tipo">Imagem do sistema</p>
-            <h3>BoLinux.img</h3>
-            <p>Imagem inicializável (um único volume UltraFS) com o sistema ao vivo em RAM e o instalador <code>boinstall</code>.</p>
-            <ul class="download__dados">
-              <li><span>Versão</span>v0.2 Build 0.17.2026</li>
-              <li><span>Tamanho</span>raiz exata</li>
-              <li><span>Arquitetura</span>x86_64</li>
-            </ul>
-            <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux/raw/main/BoLinux.img">Baixar imagem</a>
-            <p>A mesma imagem serve para pendrive/hardware real (UEFI): grave com <code>dd</code> - ela inclui a ESP FAT mínima com <code>/EFI/BOOT/BOOTX64.EFI</code> e o UltraFS.</p>
-          </article>
-          <article class="download revelar">
-            <p class="download__tipo">Código-fonte</p>
-            <h3>Clonar o repositório</h3>
-            <p>Inclui o código do sistema, os scripts <code>compilar.sh</code> e <code>rodar.sh</code> e o código-fonte do kernel.</p>
-            <div class="codigo">
-              <pre><code>git clone https://github.com/user22-pixel/BoLinux.git</code></pre>
-              <button type="button" class="copiar" data-copiar="git clone https://github.com/user22-pixel/BoLinux.git">Copiar</button>
-            </div>
-            <a class="botao" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Abrir no GitHub <span aria-hidden="true">↗</span></a>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Documentação -->
-    <section class="secao secao--faixa" id="documentacao">
-      <div class="container">
-        <header class="secao__cabeca revelar">
-          <p class="rotulo">Documentação</p>
-          <h2>Do clone ao primeiro boot.</h2>
-          <p>O essencial para compilar, executar e usar o sistema.</p>
-        </header>
-        <div class="docs revelar">
-          <div class="abas" role="tablist" aria-label="Tópicos da documentação">
-            <button role="tab" id="aba-inicio" aria-controls="painel-inicio" aria-selected="true">Início rápido</button>
-            <button role="tab" id="aba-requisitos" aria-controls="painel-requisitos" aria-selected="false" tabindex="-1">Requisitos</button>
-            <button role="tab" id="aba-comandos" aria-controls="painel-comandos" aria-selected="false" tabindex="-1">Comandos</button>
-            <button role="tab" id="aba-estrutura" aria-controls="painel-estrutura" aria-selected="false" tabindex="-1">Estrutura</button>
-          </div>
-
-          <div class="painel" role="tabpanel" id="painel-inicio" aria-labelledby="aba-inicio">
-            <h3>1. Compilar e gerar a imagem</h3>
-            <p>Precisa de root para montar a imagem.</p>
-            <div class="codigo">
-              <pre><code>sudo ./compilar.sh</code></pre>
-              <button type="button" class="copiar" data-copiar="sudo ./compilar.sh">Copiar</button>
-            </div>
-            <h3>2. Inicializar no QEMU</h3>
-            <div class="codigo">
-              <pre><code>./rodar.sh --janela   <span class="coment"># abre a janela gráfica</span>
-./rodar.sh            <span class="coment"># console serial no terminal</span></code></pre>
-              <button type="button" class="copiar" data-copiar="./rodar.sh --janela">Copiar</button>
-            </div>
-            <p class="nota">Para sair do QEMU, pressione <kbd>Ctrl</kbd> + <kbd>A</kbd> e depois <kbd>X</kbd>. Para desligar o BoLinux corretamente, digite <code>desligar</code> no terminal.</p>
-          </div>
-
-          <div class="painel" role="tabpanel" id="painel-requisitos" aria-labelledby="aba-requisitos" hidden>
-            <ul class="lista">
-              <li>Linux x86_64</li>
-              <li><code>gcc</code>, <code>make</code> e <code>binutils</code></li>
-              <li><code>qemu-system-x86</code> e <code>ovmf</code> para executar</li>
-            </ul>
-            <h3>Instalação em Debian/Ubuntu</h3>
-            <div class="codigo">
-              <pre><code>sudo apt-get install -y build-essential flex bison bc perl python3 \
-    libelf-dev qemu-system-x86 qemu-utils ovmf</code></pre>
-              <button type="button" class="copiar" data-copiar="sudo apt-get install -y build-essential flex bison bc perl python3 libelf-dev qemu-system-x86 qemu-utils ovmf">Copiar</button>
-            </div>
-          </div>
-
-          <div class="painel" role="tabpanel" id="painel-comandos" aria-labelledby="aba-comandos" hidden>
-            <div class="tabela-rolagem">
-              <table>
-                <thead><tr><th>Comando</th><th>O que faz</th></tr></thead>
-                <tbody>
-                  <tr><td><code>ajuda</code></td><td>Mostra a lista de comandos disponíveis</td></tr>
-                  <tr><td><code>limpar</code></td><td>Limpa a tela do terminal</td></tr>
-                  <tr><td><code>desligar</code></td><td>Desliga o sistema</td></tr>
-                  <tr><td><code>reiniciar</code></td><td>Reinicia o sistema</td></tr>
-                  <tr><td><code>sergra -bolsh</code></td><td>Abre o bolsh em uma janela do servidor gráfico, com barra de rolagem (o X pergunta antes de fechar; Alt Gr ou <code>sair</code> fecham direto)</td></tr>
-                  <tr><td><code>sair</code></td><td>Sai da janela do sergra (só existe dentro dela)</td></tr>
-                  <tr><td><code>boinstall</code></td><td>Instalador do BoLinux no disco (menu de terminal)</td></tr>
-                  <tr><td><code>bop listar</code></td><td>Lista todos os pacotes, com a build de cada um</td></tr>
-                  <tr><td><code>bop instalar</code></td><td>Baixa e instala um pacote de número da listagem</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="painel" role="tabpanel" id="painel-estrutura" aria-labelledby="aba-estrutura" hidden>
-            <div class="tabela-rolagem">
-              <table>
-                <thead><tr><th>Caminho</th><th>Conteúdo</th></tr></thead>
-                <tbody>
-                  <tr><td><code>compilar.sh</code></td><td>Compila tudo e gera <code>BoLinux.img</code></td></tr>
-                  <tr><td><code>rodar.sh</code></td><td>Executa no QEMU, em terminal serial ou com <code>--janela</code></td></tr>
-                  <tr><td><code>sistema/</code></td><td>Código do init, do <code>bolsh</code>, do <code>sergra</code>, do <code>boinstall</code> e da biblioteca do sistema</td></tr>
-                  <tr><td><code>raiz/</code></td><td>Conteúdo do sistema raiz: configurações e usuários</td></tr>
-                  <tr><td><code>kernel/bolinux.fragmento</code></td><td>Configuração mínima do kernel</td></tr>
-                  <tr><td><code>bootloader/boiniciar/</code></td><td>Configuração do menu do BoIniciar</td></tr>
-                  <tr><td><code>BoIniciar/</code></td><td>Bootloader próprio (UEFI): código, ferramentas, testes e documentação</td></tr>
-                  <tr><td><code>UltraFS/</code></td><td>Sistema de arquivos próprio: núcleo, ferramentas, driver do kernel, testes e documentação</td></tr>
-                  <tr><td><code>linux-7.3.9/</code></td><td>Código-fonte do kernel, com o driver do UltraFS integrado na compilação</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <a class="docs__mais" href="https://github.com/user22-pixel/BoLinux#readme" target="_blank" rel="noopener">Ler o README completo no GitHub <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
@@ -288,14 +138,14 @@
 
   <footer class="rodape">
     <div class="container rodape__linha">
-      <a class="marca" href="#inicio">
+      <a class="marca" href="index.html">
         <img src="assets/logo.svg" alt="" width="22" height="22">
         <span>BoLinux</span>
       </a>
       <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
       <nav aria-label="Rodapé">
-        <a href="#download">Download</a>
-        <a href="#documentacao">Documentação</a>
+        <a href="download.html">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
         <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>

@@ -70,6 +70,10 @@ CONFIG_FB_EFI=y
 # Nada de framebuffer VESA/BIOS: só o da UEFI.
 # CONFIG_FB_VESA is not set
 CONFIG_FRAMEBUFFER_CONSOLE=y
+# O console de vídeo só assume a tela quando alguém escreve nela: o menu do
+# BoIniciar e a mensagem "Configurando o 7.3.9-BoLinux" desenhados por ele
+# continuam visíveis ao entrar no kernel (sem cursor piscando no meio).
+CONFIG_FRAMEBUFFER_CONSOLE_DEFERRED_TAKEOVER=y
 CONFIG_FONT_8x16=y
 
 # Disco rígido do QEMU (IDE) e raiz UltraFS

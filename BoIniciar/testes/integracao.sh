@@ -54,7 +54,7 @@ cp -f "$OVMF_VARIAVEIS_PADRAO" "$VARIAVEIS"
 # Cópia da imagem com a tela em modo texto: o menu também sai pela serial,
 # o que permite verificar o desenho do menu no teste.
 cp -f "$IMAGEM" "$IMAGEM_TESTE"
-printf 'titulo = BoLinux\ntempo = 3\npadrao = 1\nmenu = sim\ntela = texto\n\n[entrada]\nrotulo = BoLinux v0.2 Build 0.17.2026\ndesativada = sim\n\n[entrada]\nrotulo = BoLinux\noculta = sim\nkernel = /inicio/vmlinuz\nlinha = console=ttyS0,115200 quiet root=/dev/sda rootfstype=ultrafs ro rootwait=15 ip=dhcp init=/iniciar\n' > "$TRABALHO/boiniciar.conf"
+printf 'titulo = BoLinux\ntempo = 3\npadrao = 1\nmenu = sim\ntela = texto\n\n[entrada]\nrotulo = BoLinux v0.2 Build 0.18.2026\ndesativada = sim\n\n[entrada]\nrotulo = BoLinux\noculta = sim\nkernel = /inicio/vmlinuz\nlinha = console=ttyS0,115200 quiet root=/dev/sda rootfstype=ultrafs ro rootwait=15 ip=dhcp init=/iniciar\n' > "$TRABALHO/boiniciar.conf"
 # A BoLinux.img é um disco UEFI (GPT + ESP + UltraFS): o sistema está na
 # segunda partição, que começa em 17 MiB.
 DESLOCAMENTO=$((17 * 1024 * 1024))
@@ -78,7 +78,7 @@ timeout "$TEMPO" qemu-system-x86_64 \
 echo "Verificando a saída serial ($LOG):"
 verificar 'BoIniciar 0.1'                 'bootloader BoIniciar executou'
 verificar 'UltraFS encontrado'            'volume UltraFS localizado'
-verificar 'BoLinux v0.2 Build 0.17.2026'  'entrada com a versão no menu'
+verificar 'BoLinux v0.2 Build 0.18.2026'  'entrada com a versão no menu'
 verificar 'BoLinux:/#'                   'sistema iniciou até o shell (ttyS0)'
 
 if [[ $falhas -eq 0 ]]; then

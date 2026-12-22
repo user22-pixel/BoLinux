@@ -107,13 +107,47 @@ static const char *area_raiz(int area)
     }
 }
 
+/* Junta base e nome em saida, sempre terminando a string. Se o caminho não
+ * couber, trunca o nome (nunca deixa de ser um caminho válido). */
 static void juntar(char *saida, size_t tamanho, const char *base,
                    const char *nome)
 {
-    if (strcmp(base, "/") == 0)
-        snprintf(saida, tamanho, "/%s", nome);
-    else
-        snprintf(saida, tamanho, "%s/%s", base, nome);
+    size_t pos = 0;
+    size_t restante;
+    size_t n;
+
+    if (tamanho == 0)
+        return;
+
+    if (strcmp(base, "/") == 0) {
+        saida[pos++] = '/';
+    } else {
+        size_t tamanho_base = strlen(base);
+
+        if (tamanho_base > tamanho - 1)
+            tamanho_base = tamanho - 1;
+        memcpy(saida, base, tamanho_base);
+        pos = tamanho_base;
+        if (pos < tamanho - 1)
+            saida[pos++] = '/';
+    }
+
+    restante = tamanho - 1 - pos;
+    n = strlen(nome);
+    if (n > restante)
+        n = restante;
+    memcpy(saida + pos, nome, n);
+    saida[pos + n] = '\0';
+}
+
+/* Texto do erro do sistema, curto o bastante para caber nas mensagens da
+ * janela (strerror pode devolver textos longos). */
+static const char *erro_texto(int codigo)
+{
+    static char curto[64];
+
+    snprintf(curto, sizeof curto, "%s", strerror(codigo));
+    return curto;
 }
 
 static void mensagem(Arquivos *a, const char *texto)
@@ -240,7 +274,8 @@ static void listar(Arquivos *a)
     diretorio = opendir(a->caminho);
     if (diretorio == NULL) {
         snprintf(a->mensagem, sizeof a->mensagem,
-                 "Não foi possível abrir %s: %s", a->caminho, strerror(errno));
+                 "Não foi possível abrir %.160s: %s", a->caminho,
+                 erro_texto(errno));
         a->alterou = 1;
         return;
     }
@@ -400,8 +435,8 @@ static void excluir_confirmado(Arquivos *a)
      * impossível apagar algo fora dela. */
     int pasta = open(a->caminho, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (pasta < 0) {
-        snprintf(a->mensagem, sizeof a->mensagem, "Não foi possível abrir %s: %s",
-                 a->caminho, strerror(errno));
+        snprintf(a->mensagem, sizeof a->mensagem, "Não foi possível abrir %.160s: %s",
+                 a->caminho, erro_texto(errno));
         a->alterou = 1;
         return;
     }
@@ -418,9 +453,10 @@ static void excluir_confirmado(Arquivos *a)
 
     if (falha != 0)
         snprintf(a->mensagem, sizeof a->mensagem, "Não foi possível excluir: %s",
-                 strerror(falha));
+                 erro_texto(falha));
     else
-        snprintf(a->mensagem, sizeof a->mensagem, "Pacote excluído: %s", excluido);
+        snprintf(a->mensagem, sizeof a->mensagem, "Pacote excluído: %.200s",
+                 excluido);
     a->alterou = 1;
 }
 

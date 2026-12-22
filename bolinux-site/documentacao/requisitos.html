@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Requisitos — Documentação — BoLinux</title>
+  <meta name="description" content="Requisitos para compilar e executar o BoLinux: dependências de build, QEMU, OVMF e instruções para Debian/Ubuntu.">
+  <meta name="theme-color" content="#0d0f0e">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="../index.html" aria-label="BoLinux, início">
+        <img src="../assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="../recursos.html">Recursos</a>
+        <a href="../projeto.html">Projeto</a>
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html" class="ativo">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <nav class="secao" style="padding-top: 60px; padding-bottom: 20px;" aria-label="Navegação da documentação">
+      <div class="container">
+        <div class="abas" role="tablist" aria-label="Tópicos da documentação">
+          <button role="tab" id="aba-inicio" aria-controls="painel-inicio" aria-selected="false" tabindex="-1">Início rápido</button>
+          <button role="tab" id="aba-requisitos" aria-controls="painel-requisitos" aria-selected="true" tabindex="0">Requisitos</button>
+          <button role="tab" id="aba-comandos" aria-controls="painel-comandos" aria-selected="false" tabindex="-1">Comandos</button>
+          <button role="tab" id="aba-estrutura" aria-controls="painel-estrutura" aria-selected="false" tabindex="-1">Estrutura</button>
+        </div>
+      </div>
+    </nav>
+
+    <section class="secao" style="padding-top: 20px;">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Documentação</p>
+          <h2>Requisitos de compilação e execução.</h2>
+          <p>O que você precisa para construir e rodar o BoLinux.</p>
+        </header>
+
+        <div class="docs revelar">
+          <div class="painel" role="tabpanel" id="painel-inicio" aria-labelledby="aba-inicio" hidden>
+            <p><a href="inicio-rapido.html">← Voltar ao Início rápido</a></p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-requisitos" aria-labelledby="aba-requisitos">
+            <h3>Para compilar (build)</h3>
+            <ul class="lista">
+              <li>Linux x86_64 (o script de compilação roda em Linux)</li>
+              <li><code>gcc</code> (testado com GCC 11+)</li>
+              <li><code>make</code> (GNU Make)</li>
+              <li><code>binutils</code> (<code>ld</code>, <code>objcopy</code>, <code>ar</code>)</li>
+              <li><code>flex</code>, <code>bison</code>, <code>bc</code>, <code>perl</code>, <code>python3</code> — para o kernel</li>
+              <li><code>libelf-dev</code> — biblioteca ELF para o kernel</li>
+              <li><code>dosfstools</code> (<code>mkfs.vfat</code>) e <code>mtools</code> (<code>mmd</code>, <code>mcopy</code>) — para a ESP FAT</li>
+              <li><code>sfdisk</code> (do <code>util-linux</code>) — para a tabela GPT</li>
+              <li><code>libssl-dev</code> (OpenSSL 3) — para <code>librede.bib</code> e <code>libpacote.bib</code></li>
+              <li>Certificados de CA (<code>ca-certificates</code>) — para HTTPS</li>
+            </ul>
+
+            <h3>Para executar no QEMU</h3>
+            <ul class="lista">
+              <li><code>qemu-system-x86</code> (testado com QEMU 7+)</li>
+              <li><code>ovmf</code> (firmware UEFI OVMF) — <strong>obrigatório</strong>, o BoLinux não roda em BIOS legado</li>
+              <li><code>qemu-utils</code> (opcional, para manipular imagens)</li>
+            </ul>
+
+            <h3>Instalação rápida em Debian/Ubuntu</h3>
+            <p>Um comando instala todas as dependências de build + QEMU + OVMF:</p>
+            <div class="codigo">
+              <pre><code>sudo apt-get update && sudo apt-get install -y \
+  build-essential flex bison bc perl python3 \
+  libelf-dev qemu-system-x86 qemu-utils ovmf \
+  dosfstools mtools libssl-dev ca-certificates</code></pre>
+              <button type="button" class="copiar" data-copiar="sudo apt-get update && sudo apt-get install -y build-essential flex bison bc perl python3 libelf-dev qemu-system-x86 qemu-utils ovmf dosfstools mtools libssl-dev ca-certificates">Copiar</button>
+            </div>
+
+            <h3>Verificar se está tudo instalado</h3>
+            <div class="codigo">
+              <pre><code># Verificar ferramentas essenciais
+for f in gcc make ld ar objcopy truncate mkfs.vfat mmd mcopy sfdisk; do
+  command -v "$f" >/dev/null && echo "✓ $f" || echo "✗ $f FALTANDO"
+done
+
+# Verificar QEMU e OVMF
+qemu-system-x86_64 --version | head -1
+ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_VARS_4M.fd 2>/dev/null && echo "✓ OVMF encontrado" || echo "✗ OVMF não encontrado"
+
+# Verificar OpenSSL
+pkg-config --exists openssl && echo "✓ OpenSSL dev" || echo "✗ libssl-dev faltando"</code></pre>
+              <button type="button" class="copiar" data-copiar="# Verificar ferramentas essenciais
+for f in gcc make ld ar objcopy truncate mkfs.vfat mmd mcopy sfdisk; do
+  command -v "$f" >/dev/null && echo "✓ $f" || echo "✗ $f FALTANDO"
+done
+
+# Verificar QEMU e OVMF
+qemu-system-x86_64 --version | head -1
+ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_VARS_4M.fd 2>/dev/null && echo "✓ OVMF encontrado" || echo "✗ OVMF não encontrado
+
+# Verificar OpenSSL
+pkg-config --exists openssl && echo "✓ OpenSSL dev" || echo "✗ libssl-dev faltando">Copiar</button>
+            </div>
+
+            <h3>Hardware real (pendrive UEFI)</h3>
+            <ul class="lista">
+              <li>Máquina com firmware UEFI (quase todo PC/notebook de 2013 em diante)</li>
+              <li>Boot UEFI habilitado (desative CSM/Legacy BIOS se necessário)</li>
+              <li>Pendrive de pelo menos 64 MB (a imagem tem ~36 MB)</li>
+              <li>Grave com <code>dd</code> (Linux/macOS) ou Rufus (Windows, modo GPT + UEFI)</li>
+            </ul>
+            <p class="nota" style="margin-top: 16px;">O BoLinux foi testado em hardware real: notebook Samsung 750XGK (Intel Raptor Lake-P, disco NVMe), iniciado por pendrive UEFI — boot, menu, kernel e shell no console de vídeo funcionando.</p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-comandos" aria-labelledby="aba-comandos" hidden>
+            <p><a href="comandos.html">Ir para Comandos →</a></p>
+          </div>
+
+          <div class="painel" role="tabpanel" id="painel-estrutura" aria-labelledby="aba-estrutura" hidden>
+            <p><a href="estrutura.html">Ir para Estrutura →</a></p>
+          </div>
+        </div>
+
+        <a class="docs__mais" href="https://github.com/user22-pixel/BoLinux#readme" target="_blank" rel="noopener">Ler o README completo no GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>Tudo instalado?</h2>
+        <a class="botao botao--principal" href="inicio-rapido.html">Início rápido <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="../index.html">
+        <img src="../assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="../download.html">Download</a>
+        <a href="inicio-rapido.html">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="../js/main.js"></script>
+</body>
+</html>

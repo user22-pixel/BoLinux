@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projeto — BoLinux</title>
+  <meta name="description" content="O projeto BoLinux: uma distribuição Linux independente, mínima e modular, construída do zero sobre o kernel Linux.">
+  <meta name="theme-color" content="#0d0f0e">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="index.html" aria-label="BoLinux, início">
+        <img src="assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="recursos.html">Recursos</a>
+        <a href="projeto.html" class="ativo">Projeto</a>
+        <a href="download.html">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- Projeto -->
+    <section class="secao secao--faixa">
+      <div class="container projeto">
+        <div class="projeto__texto revelar">
+          <p class="rotulo">O projeto</p>
+          <h2>Uma primeira versão real e funcional, com espaço para crescer.</h2>
+          <p>O BoLinux não deriva de outra distribuição. Ele usa o kernel Linux sem modificações no código-fonte e constrói todo o resto: o init, o shell, as bibliotecas, o servidor gráfico e o instalador.</p>
+          <p>O shell é iniciado pelo init por <code>execve</code> e toda a comunicação com o kernel acontece por chamadas de sistema. É um sistema para estudar, executar e modificar.</p>
+          <div class="limites">
+            <h3>Limitações da v0.2</h3>
+            <ul>
+              <li>Sem rede, interface gráfica completa ou multiusuário.</li>
+              <li>O shell não tem pipes nem redirecionamento.</li>
+              <li>O <code>boinstall</code> funciona só no sistema ao vivo, com ESP + partição UltraFS (expandida na instalação) e UEFI.</li>
+            </ul>
+          </div>
+        </div>
+        <ol class="fluxo revelar" aria-label="Sequência de inicialização">
+          <li><span class="fluxo__passo">Boot</span><strong>BoIniciar</strong><em>Menu azul com a versão do sistema, lendo o UltraFS</em></li>
+          <li><span class="fluxo__passo">Kernel</span><strong>Linux 7.3.9-BoLinux</strong><em>Configuração mínima, sem módulos</em></li>
+          <li><span class="fluxo__passo">PID 1</span><strong>iniciar</strong><em>Modo ao vivo (RAM) ou instalado, e os terminais</em></li>
+          <li><span class="fluxo__passo">Usuário</span><strong>bolsh</strong><em>Shell interativo com bibliotecas .bib</em></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Arquitetura e estrutura -->
+    <section class="secao">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Arquitetura</p>
+          <h2>Como as peças se encaixam.</h2>
+          <p>O BoLinux usa o kernel Linux como está — sem patches — e adiciona o sistema de arquivos próprio (UltraFS) como driver embutido. O resto vive em espaço de usuário.</p>
+        </header>
+        <div class="tabela-rolagem revelar">
+          <table>
+            <thead>
+              <tr><th>Camada</th><th>O que é</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Kernel</strong></td>
+                <td>Linux 7.3.9 com o driver UltraFS embutido. Configuração mínima (tinyconfig + fragmento próprio). Sem módulos.</td>
+              </tr>
+              <tr>
+                <td><strong>Bootloader</strong></td>
+                <td>BoIniciar (UEFI). Lê o kernel direto do UltraFS. A ESP FAT serve só para entregar o <code>.efi</code> ao firmware.</td>
+              </tr>
+              <tr>
+                <td><strong>PID 1</strong></td>
+                <td><code>iniciar</code> — monta <code>/dis</code> e <code>/info</code>, detecta modo ao vivo vs instalado, abre terminais.</td>
+              </tr>
+              <tr>
+                <td><strong>Espaço de usuário</strong></td>
+                <td><code>bolsh</code> (shell), <code>sergra</code> (servidor gráfico), <code>arquivos</code> (gerenciador), <code>boinstall</code> (instalador).</td>
+              </tr>
+              <tr>
+                <td><strong>Bibliotecas</strong></td>
+                <td>Todas em <code>/bib</code> com extensão <code>.bib</code>: <code>libbo.bib</code>, <code>libterminal.bib</code>, <code>libgrafica.bib</code>, <code>libdisco.bib</code>, <code>libbolsh.bib</code>, <code>librede.bib</code>, <code>libpacote.bib</code>. Carregadas pelo <code>carregador.bib</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Sistema de arquivos</strong></td>
+                <td>UltraFS — formato binário original, CRC32C, journal, extensões, expansão de volume. A raiz do sistema fica nele.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filosofia -->
+    <section class="secao secao--faixa">
+      <div class="container">
+        <div class="projeto__texto revelar" style="max-width: 720px; margin: 0 auto; text-align: center;">
+          <p class="rotulo">Filosofia</p>
+          <h2>Feito para ser lido.</h2>
+          <p>Todo o código do BoLinux está no repositório, sem binários ocultos e sem dependências misteriosas. O kernel é o Linux upstream; o resto — init, shell, gráficos, instalador, bibliotecas, sistema de arquivos — foi escrito do zero em C, com menos de 20 mil linhas no total. O objetivo é que qualquer pessoa possa entender o sistema inteiro lendo o código.</p>
+          <p style="margin-top: 18px;">Se você quer aprender como um sistema Linux funciona por dentro, o BoLinux expõe todas as engrenagens.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>O código está no GitHub.</h2>
+        <a class="botao botao--principal" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">Ver repositório <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="index.html">
+        <img src="assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="download.html">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

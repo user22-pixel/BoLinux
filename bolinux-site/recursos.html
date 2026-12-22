@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recursos — BoLinux</title>
+  <meta name="description" content="Recursos do BoLinux: kernel mínimo, shell em português, bibliotecas .bib, servidor gráfico, instalador, bootloader próprio, UltraFS, rede e pacotes.">
+  <meta name="theme-color" content="#0d0f0e">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo" id="topo">
+    <div class="container topo__linha">
+      <a class="marca" href="index.html" aria-label="BoLinux, início">
+        <img src="assets/logo.svg" alt="" width="28" height="28">
+        <span>BoLinux</span>
+      </a>
+      <button class="menu-botao" id="menu-botao" aria-expanded="false" aria-controls="menu" aria-label="Abrir menu">
+        <span></span><span></span>
+      </button>
+      <nav class="menu" id="menu" aria-label="Principal">
+        <a href="recursos.html" class="ativo">Recursos</a>
+        <a href="projeto.html">Projeto</a>
+        <a href="download.html">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
+        <a class="menu__github" href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- Recursos -->
+    <section class="secao">
+      <div class="container">
+        <header class="secao__cabeca revelar">
+          <p class="rotulo">Recursos</p>
+          <h2>Pequeno por dentro, claro por fora.</h2>
+          <p>Cada parte do BoLinux foi escrita para ser lida e entendida. Nada entra no sistema sem motivo.</p>
+        </header>
+        <div class="recursos">
+          <article class="recurso revelar">
+            <span class="recurso__num">01</span>
+            <h3>Kernel mínimo</h3>
+            <p>Linux <code>7.3.9-BoLinux</code> compilado com uma configuração própria e enxuta, sem módulos.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">02</span>
+            <h3>Sistema raiz do zero</h3>
+            <p>O processo <code>iniciar</code> (PID 1) monta <code>/dis</code> e <code>/info</code> e abre os terminais. Sem initramfs. No modo ao vivo o sistema roda na RAM e a imagem nunca é gravada.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">03</span>
+            <h3>Shell em português</h3>
+            <p>O <code>bolsh</code> roda em espaço de usuário, separado do kernel, com comandos internos como <code>ajuda</code> e <code>desligar</code>, histórico nas setas ↑/↓ e edição de linha com ←/→.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">04</span>
+            <h3>Bibliotecas <code>.bib</code></h3>
+            <p>As bibliotecas do sistema ficam em <code>/bib</code> com extensão própria e são carregadas em tempo de execução pelo <code>carregador.bib</code>.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">05</span>
+            <h3>Servidor gráfico com janelas</h3>
+            <p>O <code>sergra -bolsh</code> abre uma janela com o shell dentro, desenhada no framebuffer do firmware UEFI. A janela se move, redimensiona e fecha no X, voltando ao texto. Dentro dela, <code>arquivos</code> abre a segunda janela do ambiente, com foco alternável (clique ou F1/F2) entre as duas.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">11</span>
+            <h3>Gerenciador de arquivos</h3>
+            <p>Área Sistema (<code>/</code>, protegida), área Usuário (<code>/usuario</code>, pessoal e preservada nas atualizações) e área Atualizações (<code>/cache</code>, com exclusão segura dos pacotes baixados). Navegação por pastas e detalhes dos itens.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">06</span>
+            <h3>Instalador no disco</h3>
+            <p>O <code>boinstall</code> cria a ESP com o bootloader e a partição UltraFS, grava o sistema padrão da imagem e deixa o disco inicializável (raiz encontrada por <code>PARTUUID</code>), por um menu de terminal.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">07</span>
+            <h3>Boot próprio: BoIniciar</h3>
+            <p>Bootloader próprio do BoLinux, por UEFI, com o menu clássico do SYSLINUX recriado: ele lê o kernel direto do UltraFS — a ESP FAT só carrega o <code>.efi</code>, nunca o sistema.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">08</span>
+            <h3>Vídeo e serial</h3>
+            <p>Console de vídeo em <code>tty1</code> (a roda do mouse rola o texto) e console serial em <code>ttyS0</code>, com firmware UEFI (OVMF no QEMU), sem BIOS legado. Testado também em hardware real: notebook Samsung 750XGK, iniciado por pendrive UEFI.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">10</span>
+            <h3>UltraFS</h3>
+            <p>Sistema de arquivos próprio do BoLinux, projetado do zero: assinatura <code>ULTRAFS</code>, blocos de 4096 bytes, CRC32C, extensões, journal próprio e expansão para todo o disco na instalação.</p>
+          </article>
+          <article class="recurso revelar">
+            <span class="recurso__num">09</span>
+            <h3>Rede e pacotes</h3>
+            <p>Pilha TCP/IP com endereço automático (DHCP) e bibliotecas de sistema para rede (<code>librede.bib</code>, com HTTPS) e pacotes <code>.bop</code> (<code>libpacote.bib</code>). O <code>bop</code> baixa o índice assinado e os pacotes direto do repositório na internet.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="final">
+      <div class="container final__caixa revelar">
+        <h2>Quer ver como funciona?</h2>
+        <a class="botao botao--principal" href="download.html">Baixar e testar <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="container rodape__linha">
+      <a class="marca" href="index.html">
+        <img src="assets/logo.svg" alt="" width="22" height="22">
+        <span>BoLinux</span>
+      </a>
+      <p>Distribuído sob a GNU GPL versão 2. O kernel Linux mantém seus próprios termos de licença.</p>
+      <nav aria-label="Rodapé">
+        <a href="download.html">Download</a>
+        <a href="documentacao/inicio-rapido.html">Documentação</a>
+        <a href="https://github.com/user22-pixel/BoLinux" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
