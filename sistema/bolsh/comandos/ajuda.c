@@ -16,6 +16,8 @@ static int ocultar(const Comando *comando)
         return dentro_do_sergra();
     if (strncmp(comando->nome, "sair", 4) == 0)
         return !dentro_do_sergra();
+    if (strncmp(comando->nome, "arquivos", 8) == 0)
+        return !dentro_do_sergra();
     return 0;
 }
 

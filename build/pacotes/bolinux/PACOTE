@@ -3,10 +3,10 @@ formato = 1
 [pacote]
 nome = bolinux
 versao = 0.2
-build = 0.16.2026
+build = 0.17.2026
 arquitetura = x86_64
-descricao = Sistema BoLinux completo (build 0.16.2026)
-data = 2026-12-21T21:34:30Z
+descricao = Sistema BoLinux completo (build 0.17.2026)
+data = 2026-12-22T00:30:16Z
 fornece = kernel
 fornece = bootloader
 fornece = sistema-base
@@ -103,6 +103,10 @@ modo = 0755
 [arquivo]
 caminho = inicio/vmlinuz
 modo = 0644
+
+[arquivo]
+caminho = programas/arquivos
+modo = 0755
 
 [arquivo]
 caminho = programas/boinstall

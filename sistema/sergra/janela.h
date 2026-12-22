@@ -31,6 +31,9 @@ typedef struct Janela Janela;
 typedef void (*JanelaDesenharConteudo)(Janela *janela);
 /* Avisa que o botão de fechar (X) foi apertado. */
 typedef void (*JanelaFechar)(Janela *janela);
+/* Avisa um clique dentro da área de conteúdo (fora do título e da alça).
+ * "botoes" é o estado atual; o clique é avisado na transição de pressão. */
+typedef void (*JanelaConteudoMouse)(Janela *janela, int x, int y, int botoes);
 
 struct Janela {
     int x;
@@ -40,6 +43,7 @@ struct Janela {
 
     const char *titulo;
 
+    int foco;                 /* 1 = primeiro plano (título destacado) */
     int arrasto;              /* nenhum, mover ou redimensionar */
     int deslocamento_x;       /* distância do clique até a borda (mover) */
     int deslocamento_y;
@@ -47,6 +51,7 @@ struct Janela {
 
     JanelaDesenharConteudo desenhar_conteudo;
     JanelaFechar fechar;
+    JanelaConteudoMouse mouse_conteudo;
 
     void *dados;              /* estado do programa dono da janela */
 };

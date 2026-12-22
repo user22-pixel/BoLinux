@@ -297,6 +297,20 @@ static void preparar_sistemas_de_arquivos(void)
         fprintf(stderr, "[init] aviso: continuando direto da imagem, sem gravar no disco.\n");
     }
 
+    /* Área pessoal do usuário, independente do sistema: nenhum pacote do
+     * bop contém /usuario, então as atualizações nunca a substituem.
+     * 0700: só o dono entra. */
+    if (mkdir("/usuario", 0700) != 0 && errno != EEXIST)
+        fprintf(stderr, "[init] aviso: não foi possível criar /usuario: %s\n",
+                strerror(errno));
+
+    /* No modo ao vivo o tmpfs de /memoria vira a raiz e o nome /memoria
+     * some; o sergra usa /memoria/sergra-comando para receber pedidos
+     * das janelas. */
+    if (mkdir("/memoria", 0755) != 0 && errno != EEXIST)
+        fprintf(stderr, "[init] aviso: não foi possível criar /memoria: %s\n",
+                strerror(errno));
+
     /* O ptmx (/dis/ptmx) procura a instância do devpts em /dis/pts:
      * é lá que os pseudo-terminais das janelas do sergra são criados. */
     mkdir("/dis/pts", 0755);

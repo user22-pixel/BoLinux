@@ -240,6 +240,11 @@ compilar_programas() {
         "$DIR_BIB/libgrafica.bib" \
         "$DIR_BIB/libterminal.bib"
 
+    # Gerenciador de arquivos: programa nativo que pede a janela ao sergra.
+    gcc "${ligar[@]}" "${inc[@]}" \
+        -o "$ARVORE/programas/arquivos" \
+        "$RAIZ/sistema/arquivos/main.c"
+
     gcc "${ligar[@]}" "${inc[@]}" \
         -o "$ARVORE/programas/boinstall" \
         "$RAIZ/sistema/boinstall/"*.c \
@@ -255,6 +260,7 @@ compilar_programas() {
         "$DIR_ULTRAFS/build/libultrafs.a"
 
     strip "$ARVORE/iniciar" "$ARVORE/programas/bolsh" "$ARVORE/programas/sergra" \
+        "$ARVORE/programas/arquivos" \
         "$ARVORE/programas/boinstall" \
         "$ARVORE/programas/ultra"
 
@@ -349,7 +355,7 @@ EOF
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.2 Build 0.16.2026 - compilação"
+    info "BoLinux v0.2 Build 0.17.2026 - compilação"
 
     # O marcador só existe após uma compilação concluída: gerar-pacotes.sh e
     # rodar.sh o usam para garantir que nada antigo seja empacotado ou usado.

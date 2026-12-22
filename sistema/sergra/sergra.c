@@ -1,8 +1,8 @@
 /* BoLinux - sergra: servidor gráfico com janelas.
  *
  * Sai do modo texto do console, liga o modo gráfico pela biblioteca do
- * sistema (libgrafica.bib) e desenha uma janela com um terminal de texto
- * dentro. Na janela roda o bolsh, iniciado num pseudo-terminal (pty):
+ * sistema (libgrafica.bib) e desenha a janela do bolsh com um terminal de
+ * texto dentro. Na janela roda o bolsh, iniciado num pseudo-terminal (pty):
  *
  *   sergra -bolsh
  *
@@ -11,6 +11,13 @@
  * canto inferior direito) e fechada pelo botão X - no bolsh, fechar a
  * janela encerra o servidor gráfico e volta ao texto. O teclado digita no
  * bolsh da janela e o mouse move o ponteiro. Alt Gr também encerra.
+ *
+ * Além dela, o comando "arquivos" (dentro do bolsh da janela) pode abrir a
+ * segunda janela do ambiente: o gerenciador de arquivos (arquivos.c). São
+ * no máximo duas janelas: o BoLSh fixo e o Arquivos. Clicar numa janela a
+ * traz para primeiro plano (ou F1/F2); fechar o Arquivos não fecha o
+ * BoLSh. O pedido chega pelo canal /memoria/sergra-comando, escrito pelo
+ * programa /programas/arquivos.
  *
  * O comando "sergra" do bolsh só aceita -bolsh e fica bloqueado dentro
  * da própria janela (variável SERGRA_ATIVO), sem recursão.
@@ -24,6 +31,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/select.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <termios.h>
@@ -31,6 +39,7 @@
 
 #include <linux/kd.h>
 
+#include "arquivos.h"
 #include "emulador.h"
 #include "fonte.h"
 #include "grafica.h"
@@ -100,6 +109,20 @@ static struct Bolsh bolsh = { -1, -1, 0 };
 static Janela janela;
 static Emulador emu;
 
+/* Segunda janela do ambiente: o gerenciador de arquivos. NULL quando
+ * fechado. O foco é sempre da janela de cima (a do diálogo, se aberto). */
+enum { JANELA_BOLSH, JANELA_ARQUIVOS };
+
+static Arquivos *arquivos;
+static int janela_focada = JANELA_BOLSH;
+static Janela *janela_presa;   /* janela sendo arrastada/redimensionada */
+static int precisa_compor;    /* alguma coisa mudou: redesenhar tudo */
+
+/* Canal de pedidos das janelas (o comando "arquivos" escreve aqui). */
+#define CANAL "/memoria/sergra-comando"
+static int canal_leitura = -1;
+static int canal_escrita = -1;
+
 /* Pedido de saída por sinal, pelo X confirmado ou por Alt Gr. */
 static volatile sig_atomic_t saida_pedida;
 
@@ -135,50 +158,6 @@ static int limitar(int valor, int minimo, int maximo)
     if (valor > maximo)
         return maximo;
     return valor;
-}
-
-/* -------------------------------------------------------------------------
- * Unicode: o console do BoLinux é UTF-8, então a janela guarda code
- * points e precisa da tabela unicode -> glifo da fonte, obtida do kernel
- * (GIO_UNIMAP) para desenhar exatamente o que o console desenharia.
- * ------------------------------------------------------------------------- */
-
-static struct unipair *mapa_unicode;
-static int total_unicode;
-
-static void carregar_mapa_unicode(int fd_console)
-{
-    struct unimapdesc descricao;
-    memset(&descricao, 0, sizeof descricao);
-
-    /* A primeira chamada sem espaço devolve a quantidade em entry_ct. */
-    if (ioctl(fd_console, GIO_UNIMAP, &descricao) == 0 || descricao.entry_ct == 0)
-        return;
-
-    struct unipair *pares = calloc(descricao.entry_ct, sizeof *pares);
-    if (pares == NULL)
-        return;
-
-    descricao.entries = pares;
-    if (ioctl(fd_console, GIO_UNIMAP, &descricao) == 0) {
-        mapa_unicode = pares;
-        total_unicode = descricao.entry_ct;
-    } else {
-        free(pares);
-    }
-}
-
-/* Glifo da fonte para um code point; -1 quando não há como desenhar. */
-static int glifo_do_caractere(uint32_t c)
-{
-    for (int i = 0; i < total_unicode; i++)
-        if (mapa_unicode[i].unicode == c)
-            return mapa_unicode[i].fontpos;
-
-    /* Sem tabela do console: usa o próprio código para Latin-1. */
-    if (c < 256)
-        return (int)c;
-    return -1;
 }
 
 /* -------------------------------------------------------------------------
@@ -292,7 +271,7 @@ static void desenhar_celula(int x, int y, uint32_t c)
     if (c == ' ')
         return;
 
-    int glifo = glifo_do_caractere(c);
+    int glifo = fonte_glifo(c);
     if (glifo >= 0)
         fonte_desenhar_glifo(x, y, glifo, COR_TEXTO);
 }
@@ -354,6 +333,11 @@ static void rolar_tela(int linhas)
 
     invalidar_texto();
     desenhar_area_texto();
+
+    /* Com a segunda janela aberta, o texto pode estar coberto: recompõe
+     * a tela inteira em vez de desenhar por baixo dela. */
+    if (arquivos != NULL)
+        precisa_compor = 1;
 }
 
 /* Chamado pelo módulo janela para desenhar a área de conteúdo. */
@@ -380,31 +364,7 @@ static void conteudo_desenhar(Janela *propria)
 static void desenhar_texto(int x, int y, const char *texto,
                            unsigned int cor, int limite)
 {
-    const unsigned char *p = (const unsigned char *)texto;
-
-    while (*p != '\0' && x + FONTE_LARGURA <= limite) {
-        uint32_t c = *p++;
-        int extras = 0;
-
-        if (c >= 0xF0) {
-            extras = 3;
-            c &= 0x07;
-        } else if (c >= 0xE0) {
-            extras = 2;
-            c &= 0x0F;
-        } else if (c >= 0xC0) {
-            extras = 1;
-            c &= 0x1F;
-        }
-
-        for (int i = 0; i < extras && (*p & 0xC0) == 0x80; i++)
-            c = (c << 6) | (*p++ & 0x3F);
-
-        int glifo = glifo_do_caractere(c);
-        if (glifo >= 0)
-            fonte_desenhar_glifo(x, y, glifo, cor);
-        x += FONTE_LARGURA;
-    }
+    fonte_desenhar_utf8(x, y, texto, cor, limite);
 }
 
 /* Posição dos botões dentro do diálogo (muda quando a janela muda). */
@@ -425,13 +385,7 @@ static void botoes_geometria(const Janela *propria,
 /* Colunas ocupadas por um texto UTF-8 (bytes de continuação não contam). */
 static int colunas_texto(const char *texto)
 {
-    int colunas = 0;
-
-    for (const unsigned char *p = (const unsigned char *)texto; *p != '\0'; p++)
-        if ((*p & 0xC0) != 0x80)
-            colunas++;
-
-    return colunas;
+    return fonte_colunas_utf8(texto);
 }
 
 static void desenhar_botao(int x, int y, const char *rotulo)
@@ -488,8 +442,15 @@ static void dialogo_abrir(void)
 
 /* Redesenha a tela inteira (janela e diálogo) e o ponteiro do mouse.
  * Usado quando a mudança veio do teclado, fora do fluxo do mouse. */
+static void compor_tela(void);
+
 static void dialogo_redesenhar(void)
 {
+    if (arquivos != NULL) {
+        compor_tela();
+        return;
+    }
+
     bolinha_restaurar();
     invalidar_texto();
     janela_desenhar(&janela);
@@ -543,6 +504,216 @@ static void dialogo_processar_mouse(int botoes)
         dialogo.ativo = 0;
         dialogo_mudou = 1;
     }
+}
+
+/* -------------------------------------------------------------------------
+ * Janelas do ambiente: BoLSh fixo + gerenciador de arquivos
+ *
+ * São no máximo duas janelas. O foco é da janela de cima: clicar numa
+ * janela a traz para primeiro plano (F1/F2 também alternam). O diálogo de
+ * saída, quando aberto, fica acima de todas.
+ * ------------------------------------------------------------------------- */
+
+static int foco_no_arquivos(void)
+{
+    return arquivos != NULL && janela_focada == JANELA_ARQUIVOS;
+}
+
+static void focar_janela(int tipo)
+{
+    if (janela_focada == tipo)
+        return;
+    janela_focada = tipo;
+    precisa_compor = 1;
+}
+
+/* Abre a segunda janela (ou só a traz para frente, se já existe). */
+static void abrir_arquivos(void)
+{
+    if (arquivos != NULL) {
+        focar_janela(JANELA_ARQUIVOS);
+        return;
+    }
+
+    arquivos = arquivos_criar();
+    if (arquivos == NULL)
+        return;
+
+    Janela *ja = arquivos_janela(arquivos);
+
+    /* Deslocada da janela do BoLSh, mas sempre inteira na tela. */
+    int x = janela.x + 70;
+    int y = janela.y + 50;
+
+    if (x + ja->largura > grafica_largura() - 2)
+        x = janela.x - 70;
+    if (y + ja->altura > grafica_altura() - 2)
+        y = janela.y - 50;
+
+    if (x < 2)
+        x = 2;
+    if (y < 2)
+        y = 2;
+    if (x + ja->largura > grafica_largura() - 2)
+        x = grafica_largura() - ja->largura - 2;
+    if (y + ja->altura > grafica_altura() - 2)
+        y = grafica_altura() - ja->altura - 2;
+
+    ja->x = x;
+    ja->y = y;
+
+    janela_focada = JANELA_ARQUIVOS;
+    precisa_compor = 1;
+}
+
+/* Fecha só o gerenciador; o BoLSh continua na janela fixa. */
+static void fechar_arquivos(void)
+{
+    if (arquivos == NULL)
+        return;
+
+    arquivos_destruir(arquivos);
+    arquivos = NULL;
+
+    if (janela_focada == JANELA_ARQUIVOS)
+        janela_focada = JANELA_BOLSH;
+
+    janela_presa = NULL;
+    precisa_compor = 1;
+}
+
+/* Redesenho completo: as duas janelas na ordem de foco e o diálogo por
+ * cima. O terminal do BoLSh é redesenhado célula a célula (o cache é
+ * invalidado porque a tela inteira é repintada). */
+static void compor_tela(void)
+{
+    Janela *ja = arquivos != NULL ? arquivos_janela(arquivos) : NULL;
+
+    bolinha_restaurar();
+    grafica_retangulo(0, 0, grafica_largura(), grafica_altura(), GRAFICA_PRETO);
+
+    invalidar_texto();
+    barra.visivel = 0;
+
+    janela.foco = janela_focada == JANELA_BOLSH;
+    if (ja != NULL)
+        ja->foco = janela_focada == JANELA_ARQUIVOS;
+
+    if (foco_no_arquivos() && ja != NULL) {
+        janela_desenhar(&janela);
+        janela_desenhar(ja);
+    } else {
+        if (ja != NULL)
+            janela_desenhar(ja);
+        janela_desenhar(&janela);
+    }
+
+    if (dialogo.ativo)
+        janela_desenhar(&dialogo.janela);
+
+    janela_desenho_x = janela.x;
+    janela_desenho_y = janela.y;
+
+    bolinha_desenhar();
+    grafica_apresentar();
+}
+
+static int dentro_da_janela(const Janela *j, int x, int y)
+{
+    return x >= j->x - 2 && x < j->x + j->largura + 2 &&
+           y >= j->y - 2 && y < j->y + j->altura + 2;
+}
+
+/* Janela de cima que contém o ponto (ou NULL). */
+static Janela *janela_no_ponto(int x, int y)
+{
+    Janela *ja = arquivos != NULL ? arquivos_janela(arquivos) : NULL;
+
+    if (janela_focada == JANELA_ARQUIVOS && ja != NULL) {
+        if (dentro_da_janela(ja, x, y))
+            return ja;
+        if (dentro_da_janela(&janela, x, y))
+            return &janela;
+    } else {
+        if (dentro_da_janela(&janela, x, y))
+            return &janela;
+        if (ja != NULL && dentro_da_janela(ja, x, y))
+            return ja;
+    }
+
+    return NULL;
+}
+
+static void arquivos_tecla_do_sergra(int tecla)
+{
+    if (arquivos == NULL)
+        return;
+    arquivos_tecla(arquivos, tecla);
+    if (arquivos_alterou(arquivos))
+        precisa_compor = 1;
+}
+
+static void arquivos_caractere_do_sergra(char c)
+{
+    if (arquivos == NULL)
+        return;
+    arquivos_caractere(arquivos, c);
+    if (arquivos_alterou(arquivos))
+        precisa_compor = 1;
+}
+
+/* Canal de pedidos: o programa /programas/arquivos escreve "abrir" e o
+ * sergra abre (ou foca) a janela do gerenciador. */
+static void canal_abrir(void)
+{
+    unlink(CANAL);
+
+    if (mkfifo(CANAL, 0600) != 0)
+        return;
+
+    canal_leitura = open(CANAL, O_RDONLY | O_NONBLOCK);
+    if (canal_leitura < 0)
+        return;
+
+    /* Um escritor fica aberto aqui: sem isso o select veria o fim do
+     * canal o tempo todo quando ninguém estivesse pedindo nada. */
+    canal_escrita = open(CANAL, O_WRONLY | O_NONBLOCK);
+
+    if (canal_escrita < 0) {
+        /* Sem escritor, o select veria EOF para sempre: desiste do canal. */
+        close(canal_leitura);
+        canal_leitura = -1;
+        printf("sergra: aviso: canal de pedidos indisponível\n");
+    }
+}
+
+static void canal_fechar(void)
+{
+    if (canal_leitura >= 0)
+        close(canal_leitura);
+    if (canal_escrita >= 0)
+        close(canal_escrita);
+    canal_leitura = -1;
+    canal_escrita = -1;
+    unlink(CANAL);
+}
+
+static void ler_canal(void)
+{
+    char pedidos[128];
+    ssize_t lidos = read(canal_leitura, pedidos, sizeof pedidos - 1);
+
+    if (lidos <= 0)
+        return;
+
+    pedidos[lidos] = '\0';
+
+    if (strstr(pedidos, "abrir") != NULL)
+        abrir_arquivos();
+    else if (strstr(pedidos, "focar") != NULL)
+        focar_janela(JANELA_ARQUIVOS);
+    else if (strstr(pedidos, "fechar") != NULL)
+        fechar_arquivos();
 }
 
 /* -------------------------------------------------------------------------
@@ -714,23 +885,38 @@ static int teclado_processar(unsigned char codigo)
 
         if (!solto) {
             const char *sequencia = NULL;
+            int tecla_arquivos = ARQ_TECLA_NENHUMA;
 
             switch (tecla) {
-            case 0x48: sequencia = "\033[A"; break;  /* cima */
-            case 0x50: sequencia = "\033[B"; break;  /* baixo */
-            case 0x4D: sequencia = "\033[C"; break;  /* direita */
-            case 0x4B: sequencia = "\033[D"; break;  /* esquerda */
-            case 0x47: sequencia = "\033[H"; break;  /* home */
-            case 0x49: rolar_tela(-tamanho_pagina()); break; /* page up */
-            case 0x4F: sequencia = "\033[F"; break;  /* end */
-            case 0x51: rolar_tela(tamanho_pagina()); break;  /* page down */
-            case 0x53: sequencia = "\033[3~"; break; /* delete */
+            case 0x48: sequencia = "\033[A"; tecla_arquivos = ARQ_TECLA_CIMA; break;
+            case 0x50: sequencia = "\033[B"; tecla_arquivos = ARQ_TECLA_BAIXO; break;
+            case 0x4D: sequencia = "\033[C"; tecla_arquivos = ARQ_TECLA_DIREITA; break;
+            case 0x4B: sequencia = "\033[D"; tecla_arquivos = ARQ_TECLA_ESQUERDA; break;
+            case 0x47: sequencia = "\033[H"; tecla_arquivos = ARQ_TECLA_HOME; break;
+            case 0x49: /* page up */
+                if (foco_no_arquivos())
+                    arquivos_tecla_do_sergra(ARQ_TECLA_PAGEUP);
+                else
+                    rolar_tela(-tamanho_pagina());
+                break;
+            case 0x4F: sequencia = "\033[F"; tecla_arquivos = ARQ_TECLA_END; break;
+            case 0x51: /* page down */
+                if (foco_no_arquivos())
+                    arquivos_tecla_do_sergra(ARQ_TECLA_PAGEDOWN);
+                else
+                    rolar_tela(tamanho_pagina());
+                break;
+            case 0x53: sequencia = "\033[3~"; tecla_arquivos = ARQ_TECLA_DELETE; break;
             case SCANCODE_ALT_GR:
                 return 1; /* Alt Gr encerra o sergra */
             }
 
-            if (sequencia != NULL)
-                bolsh_digitar(sequencia, (int)strlen(sequencia));
+            if (sequencia != NULL) {
+                if (foco_no_arquivos())
+                    arquivos_tecla_do_sergra(tecla_arquivos);
+                else
+                    bolsh_digitar(sequencia, (int)strlen(sequencia));
+            }
         }
         return 0;
     }
@@ -754,23 +940,44 @@ static int teclado_processar(unsigned char codigo)
     /* Teclas especiais pelos keycodes do modo K_MEDIUMRAW. */
     {
         const char *sequencia = NULL;
+        int tecla_arquivos = ARQ_TECLA_NENHUMA;
 
         switch (tecla) {
-        case KEYCODE_CIMA:     sequencia = "\033[A"; break;
-        case KEYCODE_BAIXO:    sequencia = "\033[B"; break;
-        case KEYCODE_DIREITA:  sequencia = "\033[C"; break;
-        case KEYCODE_ESQUERDA: sequencia = "\033[D"; break;
-        case KEYCODE_HOME:     sequencia = "\033[H"; break;
-        case KEYCODE_PAGEUP:   rolar_tela(-tamanho_pagina()); return 0;
-        case KEYCODE_END:      sequencia = "\033[F"; break;
-        case KEYCODE_PAGEDOWN: rolar_tela(tamanho_pagina()); return 0;
-        case KEYCODE_DELETE:   sequencia = "\033[3~"; break;
+        case KEYCODE_CIMA:     sequencia = "\033[A"; tecla_arquivos = ARQ_TECLA_CIMA; break;
+        case KEYCODE_BAIXO:    sequencia = "\033[B"; tecla_arquivos = ARQ_TECLA_BAIXO; break;
+        case KEYCODE_DIREITA:  sequencia = "\033[C"; tecla_arquivos = ARQ_TECLA_DIREITA; break;
+        case KEYCODE_ESQUERDA: sequencia = "\033[D"; tecla_arquivos = ARQ_TECLA_ESQUERDA; break;
+        case KEYCODE_HOME:     sequencia = "\033[H"; tecla_arquivos = ARQ_TECLA_HOME; break;
+        case KEYCODE_PAGEUP:
+            if (foco_no_arquivos())
+                arquivos_tecla_do_sergra(ARQ_TECLA_PAGEUP);
+            else
+                rolar_tela(-tamanho_pagina());
+            return 0;
+        case KEYCODE_END:      sequencia = "\033[F"; tecla_arquivos = ARQ_TECLA_END; break;
+        case KEYCODE_PAGEDOWN:
+            if (foco_no_arquivos())
+                arquivos_tecla_do_sergra(ARQ_TECLA_PAGEDOWN);
+            else
+                rolar_tela(tamanho_pagina());
+            return 0;
+        case KEYCODE_DELETE:   sequencia = "\033[3~"; tecla_arquivos = ARQ_TECLA_DELETE; break;
         case KEYCODE_ALT_GR:
             return 1; /* Alt Gr encerra o sergra */
+        case 59: /* F1: foca a janela do BoLSh */
+            focar_janela(JANELA_BOLSH);
+            return 0;
+        case 60: /* F2: foca o gerenciador de arquivos */
+            if (arquivos != NULL)
+                focar_janela(JANELA_ARQUIVOS);
+            return 0;
         }
 
         if (sequencia != NULL) {
-            bolsh_digitar(sequencia, (int)strlen(sequencia));
+            if (foco_no_arquivos())
+                arquivos_tecla_do_sergra(tecla_arquivos);
+            else
+                bolsh_digitar(sequencia, (int)strlen(sequencia));
             return 0;
         }
     }
@@ -794,6 +1001,20 @@ static int teclado_processar(unsigned char codigo)
             c = 28;
         else if (base == ']')
             c = 29;
+    }
+
+    if (foco_no_arquivos()) {
+        if (c == '\t')
+            arquivos_tecla_do_sergra(ARQ_TECLA_TAB);
+        else if (c == '\r')
+            arquivos_tecla_do_sergra(ARQ_TECLA_ENTER);
+        else if (c == 127)
+            arquivos_tecla_do_sergra(ARQ_TECLA_BACKSPACE);
+        else if (c == 27)
+            arquivos_tecla_do_sergra(ARQ_TECLA_ESCAPE);
+        else if (c >= 32)
+            arquivos_caractere_do_sergra(c);
+        return 0;
     }
 
     bolsh_digitar(&c, 1);
@@ -822,18 +1043,13 @@ static int ler_teclado(int fd_terminal)
  * Mouse
  * ------------------------------------------------------------------------- */
 
-/* Acelera o ponteiro: o touchpad entrega deslocamentos pequenos e, sem
- * isso, o cursor mal sai do lugar. Movimentos maiores ganham mais, para
- * atravessar a tela sem perder o ajuste fino. */
+/* Acelera só os deslocamentos mínimos (1 px, típicos de touchpad) para o
+ * cursor não ficar parado; movimentos maiores vão 1:1, sem disparar. */
 static int acelerar_mouse(int d)
 {
-    int magnitude = d < 0 ? -d : d;
-
-    if (magnitude <= 1)
+    if (d >= -1 && d <= 1)
         return d * 2;
-    if (magnitude <= 4)
-        return d * 3;
-    return d * 4;
+    return d;
 }
 
 static void processar_mouse(int botoes, int dx, int dy, int dz)
@@ -845,11 +1061,12 @@ static void processar_mouse(int botoes, int dx, int dy, int dz)
      * na posição atual, não na do pacote anterior. */
     mouse.x = limitar(mouse.x + dx, 0, grafica_largura() - 1);
     mouse.y = limitar(mouse.y - dy, 0, grafica_altura() - 1); /* y inverte */
+
+    int anteriores = mouse.botoes;
     mouse.botoes = botoes;
 
-    /* Roda do mouse: rola o histórico do terminal, uma linha por dente. */
-    if (dz != 0 && !dialogo.ativo)
-        rolar_tela(-dz);
+    int pressionou = (botoes & 0x01) != 0 && (anteriores & 0x01) == 0;
+    int soltou = (botoes & 0x01) == 0 && (anteriores & 0x01) != 0;
 
     /* Com o diálogo aberto, só ele recebe o mouse. */
     if (dialogo.ativo) {
@@ -859,29 +1076,96 @@ static void processar_mouse(int botoes, int dx, int dy, int dz)
         return;
     }
 
-    int eventos = janela_mouse(&janela, mouse.x, mouse.y, botoes);
-
-    if (eventos & JANELA_EVENTO_REDIMENSIONADA) {
-        int colunas = janela_texto_colunas(&janela);
-        int linhas = janela_texto_linhas(&janela);
-        emu_redimensionar(&emu, colunas, linhas);
-        bolsh_tamanho(colunas, linhas);
-        invalidar_texto();
+    /* Roda do mouse: rola a lista do gerenciador ou o terminal. */
+    if (dz != 0) {
+        if (foco_no_arquivos()) {
+            arquivos_rolar(arquivos, dz);
+            if (arquivos_alterou(arquivos))
+                precisa_compor = 1;
+        } else {
+            rolar_tela(-dz);
+        }
     }
-    /* Ao mover não invalida nada: o blit leva o texto junto e o cache de
-     * células continua válido (ele guarda o que há em cada célula). */
 
-    mudanca_pendente |= eventos &
-        (JANELA_EVENTO_MOVIDA | JANELA_EVENTO_REDIMENSIONADA);
+    /* O soltar é entregue a TODAS as janelas. Sem isso, uma janela que só
+     * recebeu o apertar (clique sem arrasto) ficaria com o botão preso e
+     * ignoraria os cliques seguintes. */
+    if (soltou) {
+        janela_mouse(&janela, mouse.x, mouse.y, botoes);
+        if (arquivos != NULL)
+            janela_mouse(arquivos_janela(arquivos), mouse.x, mouse.y, botoes);
+        janela_presa = NULL;
+    }
+
+    /* Durante um arrasto a janela presa continua recebendo os eventos,
+     * mesmo que o ponteiro saia dela. */
+    Janela *alvo = janela_presa;
+
+    if (alvo == NULL && pressionou) {
+        alvo = janela_no_ponto(mouse.x, mouse.y);
+        if (alvo == &janela)
+            focar_janela(JANELA_BOLSH);
+        else if (alvo != NULL)
+            focar_janela(JANELA_ARQUIVOS);
+    }
+
+    int fechar_depois = 0;
+
+    if (alvo != NULL) {
+        int eventos = janela_mouse(alvo, mouse.x, mouse.y, botoes);
+
+        if (alvo == &janela) {
+            if (eventos & JANELA_EVENTO_REDIMENSIONADA) {
+                int colunas = janela_texto_colunas(&janela);
+                int linhas = janela_texto_linhas(&janela);
+                emu_redimensionar(&emu, colunas, linhas);
+                bolsh_tamanho(colunas, linhas);
+                invalidar_texto();
+            }
+            /* Ao mover não invalida nada: o blit leva o texto junto e o
+             * cache de células continua válido (ele guarda o que há em
+             * cada célula). */
+            mudanca_pendente |= eventos &
+                (JANELA_EVENTO_MOVIDA | JANELA_EVENTO_REDIMENSIONADA);
+            if (eventos & (JANELA_EVENTO_MOVIDA | JANELA_EVENTO_REDIMENSIONADA))
+                precisa_compor = 1;
+        } else {
+            if (eventos & (JANELA_EVENTO_MOVIDA | JANELA_EVENTO_REDIMENSIONADA))
+                precisa_compor = 1;
+            if ((eventos & JANELA_EVENTO_REDIMENSIONADA) && arquivos != NULL)
+                arquivos_redimensionar(arquivos);
+            if (eventos & JANELA_EVENTO_FECHADA)
+                fechar_depois = 1;
+            if (arquivos != NULL && arquivos_alterou(arquivos))
+                precisa_compor = 1;
+        }
+
+        if (pressionou && alvo->arrasto != 0)
+            janela_presa = alvo;
+    }
 
     bolinha.x = mouse.x;
     bolinha.y = mouse.y;
+
+    if (fechar_depois)
+        fechar_arquivos();
 }
 
 /* Desenha uma única vez o que mudou desde o último lote de pacotes do
  * mouse (redesenhar a cada pacote deixava o arrasto lento e piscando). */
 static void finalizar_mouse(void)
 {
+    /* Com a segunda janela aberta, qualquer mudança de janela ou conteúdo
+     * pede uma recomposição completa (as janelas podem se sobrepor). */
+    if (precisa_compor ||
+        (arquivos != NULL && (mudanca_pendente != 0 || dialogo_mudou))) {
+        compor_tela();
+        precisa_compor = 0;
+        mudanca_pendente = JANELA_EVENTO_NENHUM;
+        dialogo_mudou = 0;
+        return;
+    }
+
     if (dialogo_mudou != 0) {
         /* Mudança no diálogo (abriu, fechou, moveu): apaga a moldura
          * antiga e redesenha tudo. */
@@ -1014,6 +1298,13 @@ static void ler_saida_bolsh(void)
         emu_escrever(&emu, aviso, (int)strlen(aviso));
     }
 
+    if (arquivos != NULL) {
+        /* Duas janelas: recompõe a tela inteira no próximo passo. */
+        precisa_compor = 1;
+        bolinha_desenhar();
+        return;
+    }
+
     desenhar_area_texto();
     bolinha_desenhar();
 }
@@ -1071,6 +1362,12 @@ static void laco(int fd_terminal)
                 maior = bolsh.master;
         }
 
+        if (canal_leitura >= 0) {
+            FD_SET(canal_leitura, &conjunto);
+            if (canal_leitura > maior)
+                maior = canal_leitura;
+        }
+
         if (select(maior + 1, &conjunto, NULL, NULL, NULL) < 0) {
             if (errno == EINTR)
                 continue;
@@ -1087,6 +1384,18 @@ static void laco(int fd_terminal)
         if (bolsh.master >= 0 && !bolsh.encerrado &&
             FD_ISSET(bolsh.master, &conjunto))
             ler_saida_bolsh();
+        if (canal_leitura >= 0 && FD_ISSET(canal_leitura, &conjunto))
+            ler_canal();
+
+        /* O X (ou "q") do gerenciador fecha só aquela janela. */
+        if (arquivos != NULL && arquivos_deve_fechar(arquivos))
+            fechar_arquivos();
+
+        /* Teclado e canal só marcam; o desenho acontece uma vez aqui. */
+        if (precisa_compor) {
+            compor_tela();
+            precisa_compor = 0;
+        }
 
         /* Um único envio por lote de eventos: o desenho foi feito na
          * sombra em RAM; aqui só o que mudou vai para o framebuffer. */
@@ -1119,7 +1428,7 @@ int main(int argc, char **argv)
 
     /* A fonte do console é obtida antes de trocar o modo de vídeo. */
     fonte_carregar(fd_terminal);
-    carregar_mapa_unicode(fd_terminal);
+    fonte_carregar_mapa(fd_terminal);
 
     preparar_saida_por_sinal();
 
@@ -1141,6 +1450,7 @@ int main(int argc, char **argv)
 
         janela_iniciar(&janela, "bolsh", 900, 560,
                        conteudo_desenhar, janela_fechar, &emu);
+        janela.foco = 1;
         emu_iniciar(&emu, janela_texto_colunas(&janela),
                     janela_texto_linhas(&janela));
 
@@ -1163,7 +1473,12 @@ int main(int argc, char **argv)
         if (mouse.fd >= 0)
             habilitar_roda();
 
+        canal_abrir();
+
         laco(fd_terminal);
+
+        fechar_arquivos();
+        canal_fechar();
 
         if (mouse.fd >= 0)
             close(mouse.fd);

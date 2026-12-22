@@ -1,10 +1,13 @@
 /* BoLinux - fonte: caracteres 8x16 desenhados na janela do sergra.
  *
- * Obtém a fonte 8x16 do console do kernel por KDFONTOP. Sem ela, desenha
- * um quadrado vazado no lugar de cada caractere, para a janela continuar
- * utilizável. Nada de memória VGA: o console do BoLinux é 100% UEFI.
+ * Obtém a fonte 8x16 do console do kernel por KDFONTOP e o mapa unicode
+ * por GIO_UNIMAP. Sem a fonte, desenha um quadrado vazado no lugar de
+ * cada caractere, para a janela continuar utilizável. Nada de memória
+ * VGA: o console do BoLinux é 100% UEFI.
  */
 #define _GNU_SOURCE
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 
@@ -17,6 +20,10 @@
 #define BYTES_POR_CARACTERE 32
 
 static unsigned char tabela[TOTAL_CARACTERES][FONTE_ALTURA];
+
+/* Mapa unicode -> glifo do console (GIO_UNIMAP). */
+static struct unipair *mapa_unicode;
+static int total_unicode;
 
 /* Reserva: um quadrado vazado, para a janela continuar legível. */
 static void usar_fonte_reserva(void)
@@ -77,6 +84,41 @@ int fonte_carregar(int fd_console)
     return -1;
 }
 
+void fonte_carregar_mapa(int fd_console)
+{
+    struct unimapdesc descricao;
+
+    memset(&descricao, 0, sizeof descricao);
+
+    /* A primeira chamada sem espaço devolve a quantidade em entry_ct. */
+    if (ioctl(fd_console, GIO_UNIMAP, &descricao) == 0 || descricao.entry_ct == 0)
+        return;
+
+    struct unipair *pares = calloc(descricao.entry_ct, sizeof *pares);
+    if (pares == NULL)
+        return;
+
+    descricao.entries = pares;
+    if (ioctl(fd_console, GIO_UNIMAP, &descricao) == 0) {
+        mapa_unicode = pares;
+        total_unicode = descricao.entry_ct;
+    } else {
+        free(pares);
+    }
+}
+
+int fonte_glifo(uint32_t c)
+{
+    for (int i = 0; i < total_unicode; i++)
+        if (mapa_unicode[i].unicode == c)
+            return mapa_unicode[i].fontpos;
+
+    /* Sem tabela do console: usa o próprio código para Latin-1. */
+    if (c < 256)
+        return (int)c;
+    return -1;
+}
+
 void fonte_desenhar_glifo(int x, int y, int glifo, unsigned int cor)
 {
     if (glifo < 0 || glifo >= TOTAL_CARACTERES)
@@ -101,4 +143,56 @@ void fonte_desenhar_texto(int x, int y, const char *texto, int quantidade,
     for (int i = 0; i < quantidade; i++)
         fonte_desenhar_glifo(x + i * FONTE_LARGURA, y,
                              (unsigned char)texto[i], cor);
+}
+
+/* Próximo code point de um texto UTF-8, avançando o ponteiro. Bytes
+ * inválidos viram o próprio byte (Latin-1), sem consumir os vizinhos. */
+static uint32_t proximo_caractere(const unsigned char **p)
+{
+    const unsigned char *s = *p;
+    uint32_t c = *s++;
+    int extras = 0;
+
+    if (c >= 0xF0) {
+        extras = 3;
+        c &= 0x07;
+    } else if (c >= 0xE0) {
+        extras = 2;
+        c &= 0x0F;
+    } else if (c >= 0xC0) {
+        extras = 1;
+        c &= 0x1F;
+    }
+
+    for (int i = 0; i < extras && (*s & 0xC0) == 0x80; i++)
+        c = (c << 6) | (*s++ & 0x3F);
+
+    *p = s;
+    return c;
+}
+
+void fonte_desenhar_utf8(int x, int y, const char *texto, unsigned int cor,
+                         int limite)
+{
+    const unsigned char *p = (const unsigned char *)texto;
+
+    while (*p != '\0' && x + FONTE_LARGURA <= limite) {
+        uint32_t c = proximo_caractere(&p);
+        int glifo = fonte_glifo(c);
+
+        if (glifo >= 0)
+            fonte_desenhar_glifo(x, y, glifo, cor);
+        x += FONTE_LARGURA;
+    }
+}
+
+int fonte_colunas_utf8(const char *texto)
+{
+    int colunas = 0;
+
+    for (const unsigned char *p = (const unsigned char *)texto; *p != '\0'; p++)
+        if ((*p & 0xC0) != 0x80)
+            colunas++;
+
+    return colunas;
 }

@@ -1,11 +1,11 @@
 # BoLinux
 
-**BoLinux v0.2 Build 0.16.2026** - distribuição Linux independente,
+**BoLinux v0.2 Build 0.17.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
 configuração mínima própria, e um sistema raiz construído do zero:
-processo `iniciar` (PID 1) e o shell `bolsh`, com 8 comandos internos
+processo `iniciar` (PID 1) e o shell `bolsh`, com 9 comandos internos
 em português. O `bolsh` roda em espaço de usuário, totalmente separado do
 kernel: o init o inicia por `execve` e toda comunicação acontece por
 chamadas de sistema. As bibliotecas do sistema ficam em `/bib` na imagem,
@@ -98,6 +98,13 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
   automática (roda do mouse e Page Up/Down); o botão X pergunta antes de
   fechar (diálogo Sim/Não; o comando `sair` ou Alt Gr fecham direto), e a
   janela volta ao texto
+- **Arquivos** (`arquivos`, só dentro do `sergra -bolsh`): gerenciador de
+  arquivos gráfico como segunda janela do ambiente, com foco alternável
+  (clique ou F1/F2) sem fechar o BoLSh; três áreas reais - Sistema (`/`,
+  protegido), Usuário (`/usuario`, pessoal e preservado nas
+  atualizações) e Atualizações (`/cache`, pacotes baixados, com exclusão
+  segura); navegação por pastas e painel de detalhes (nome, tipo,
+  tamanho e data)
 - Bibliotecas do sistema em `/bib` (`libbo.bib`, `libterminal.bib`,
   `libgrafica.bib`, `libdisco.bib` e `libbolsh.bib`), com extensão própria
   `.bib`, carregadas em tempo de execução pelo carregador `carregador.bib`
@@ -150,7 +157,8 @@ Detalhes em [wiki/dependencias.md](wiki/dependencias.md) e
 ## Limitações da v0.2
 
 Sem multiplexação de terminais nem multiusuário; a interface gráfica se
-resume à janela do `sergra` e o shell não tem pipes nem redirecionamento.
+resume às janelas do `sergra` (BoLSh e Arquivos) e o shell não tem pipes
+nem redirecionamento.
 O servidor gráfico `sergra` desenha no framebuffer que o firmware UEFI
 deixa pronto (GOP); o console também funciona pela serial. O instalador `boinstall` só funciona no sistema ao
 vivo (`BoLinux.img`) e cria duas partições no disco: a ESP FAT (16 MiB) com

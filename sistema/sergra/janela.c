@@ -13,6 +13,7 @@
 
 #define COR_BORDA  0x3355AAu
 #define COR_TITULO 0x224488u
+#define COR_TITULO_INATIVA 0x3A4258u
 #define COR_FECHAR 0xCC3333u
 #define COR_ALCA   0x888888u
 
@@ -141,7 +142,8 @@ void janela_desenhar(Janela *janela)
 
     /* Barra de título com o nome e o botão de fechar. */
     grafica_retangulo(janela->x, janela->y, janela->largura,
-                      JANELA_TITULO, COR_TITULO);
+                      JANELA_TITULO, janela->foco ? COR_TITULO
+                                                 : COR_TITULO_INATIVA);
     fonte_desenhar_texto(janela->x + 8,
                          janela->y + (JANELA_TITULO - FONTE_ALTURA) / 2,
                          janela->titulo, (int)strlen(janela->titulo),
@@ -222,6 +224,14 @@ int janela_mouse(Janela *janela, int x, int y, int botoes)
             janela->arrasto = 1;
             janela->deslocamento_x = x - janela->x;
             janela->deslocamento_y = y - janela->y;
+        } else if (janela->mouse_conteudo != NULL &&
+                   x >= janela_texto_x(janela) &&
+                   x < janela_texto_x(janela) +
+                           janela_texto_colunas(janela) * FONTE_LARGURA &&
+                   y >= janela_texto_y(janela) &&
+                   y < janela_texto_y(janela) +
+                           janela_texto_linhas(janela) * FONTE_ALTURA) {
+            janela->mouse_conteudo(janela, x, y, botoes);
         }
     } else if (!agora && antes) {
         janela->arrasto = 0;
