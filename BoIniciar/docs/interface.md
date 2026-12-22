@@ -33,7 +33,7 @@ padrao = 1                # índice da entrada iniciada na contagem
 menu = sim                # nao = inicia a entrada padrão direto
 
 [entrada]                 # uma seção por entrada
-rotulo = BoLinux v0.2 Build 0.18.2026
+rotulo = BoLinux v0.2 Build 0.19.2026
 desativada = sim          # aparece, mas não pode ser iniciada
 
 [entrada]

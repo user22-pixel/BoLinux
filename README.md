@@ -1,6 +1,6 @@
 # BoLinux
 
-**BoLinux v0.2 Build 0.18.2026** - distribuição Linux independente,
+**BoLinux v0.2 Build 0.19.2026** - distribuição Linux independente,
 mínima e modular, com terminal interativo, feita para rodar no QEMU.
 
 O BoLinux usa o kernel Linux presente em `linux-7.3.9/`, compilado com uma
@@ -15,7 +15,8 @@ execução pelo carregador `carregador.bib`.
 ## Início rápido
 
 ```bash
-# 1. Compilar tudo e gerar BoLinux.img (QEMU ou pendrive UEFI)
+# 1. Compilar tudo, gerar BoLinux.img (QEMU ou pendrive UEFI) e
+#    atualizar o pacote .bop + índice do repositório
 ./compilar.sh
 
 # 2. Inicializar no QEMU
@@ -88,8 +89,10 @@ sudo apt-get install -y build-essential flex bison bc perl python3 \
   (este último só existe dentro da janela gráfica), além de `boinstall` e
   `bop`; histórico de comandos nas setas acima/abaixo e cursor de texto
   nas setas esquerda/direita (Home/End, Delete e Backspace também)
-- `sergra -bolsh`: janela gráfica com o `bolsh` dentro - desenhada no
-  framebuffer da UEFI; a janela pode ser
+- `sergra -bolsh`: janela gráfica com o `bolsh` dentro - desenhada por
+  DRM/KMS (o kernel detecta a GPU, carrega o driver e configura a
+  resolução; a GOP da UEFI só entrega a tela no início do boot); a janela
+  pode ser
   movida (arrastando a barra de título) e redimensionada (arrastando o canto
   inferior direito) e o terminal acompanha o tamanho; barra de rolagem
   automática (roda do mouse e Page Up/Down); o botão X pergunta antes de
@@ -105,6 +108,12 @@ sudo apt-get install -y build-essential flex bison bc perl python3 \
 - Bibliotecas do sistema em `/bib` (`libbo.bib`, `libterminal.bib`,
   `libgrafica.bib`, `libdisco.bib` e `libbolsh.bib`), com extensão própria
   `.bib`, carregadas em tempo de execução pelo carregador `carregador.bib`
+- Bibliotecas gráficas próprias em `sistema/grafica/`: `libbuffer`
+  (superfícies), `librender` (2D), `libfonte` (fontes PSF1/PSF2),
+  `libtexto` (UTF-8), `libentrada` (teclado, mouse e touchpad por evdev),
+  `libcompositor` (composição de camadas por região danificada),
+  `libaceleracao` (recursos de GPU/scanout) e `libgrafica` (DRM/KMS) -
+  cada uma com documentação e testes próprios
 - `boinstall`: instalador no disco - particiona, copia o sistema e deixa
   o disco inicializável (menu de terminal no estilo do archinstall)
 - Console de vídeo (tty1, com rolagem pela roda do mouse) e serial (ttyS0)

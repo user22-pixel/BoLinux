@@ -140,11 +140,46 @@ compilar_programas() {
     gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libbo.bib \
         -o "$DIR_BIB/libbo.bib" "$RAIZ/sistema/biblioteca/versao.c"
 
+    # Bibliotecas gráficas próprias do BoLinux (sistema/grafica/<módulo>):
+    #   libbuffer.bib      superfícies de imagem ARGB8888
+    #   librender.bib      rasterização 2D (linhas, formas, gradientes, imagens)
+    #   libfonte.bib       carregamento de fontes (PSF1/PSF2 e fonte do console)
+    #   libtexto.bib       medida e desenho de texto UTF-8
+    #   libentrada.bib     teclado, mouse e touchpad (evdev)
+    #   libaceleracao.bib  recursos gráficos do sistema (DRM/GPU/software)
+    #   libcompositor.bib  composição de superfícies por região danificada
+    #   libgrafica.bib     DRM/KMS: tela, modos, buffers e troca de página
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libbuffer.bib \
+        -o "$DIR_BIB/libbuffer.bib" "$RAIZ/sistema/grafica/buffer/buffer.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,librender.bib \
+        -o "$DIR_BIB/librender.bib" "$RAIZ/sistema/grafica/render/render.c" \
+        "$DIR_BIB/libbuffer.bib"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libfonte.bib \
+        -o "$DIR_BIB/libfonte.bib" "$RAIZ/sistema/grafica/fonte/fonte.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libtexto.bib \
+        -o "$DIR_BIB/libtexto.bib" "$RAIZ/sistema/grafica/texto/texto.c" \
+        "$DIR_BIB/libfonte.bib" "$DIR_BIB/librender.bib" "$DIR_BIB/libbuffer.bib"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libentrada.bib \
+        -o "$DIR_BIB/libentrada.bib" "$RAIZ/sistema/grafica/entrada/entrada.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libaceleracao.bib \
+        -o "$DIR_BIB/libaceleracao.bib" "$RAIZ/sistema/grafica/aceleracao/aceleracao.c"
+
+    gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libcompositor.bib \
+        -o "$DIR_BIB/libcompositor.bib" "$RAIZ/sistema/grafica/compositor/compositor.c" \
+        "$DIR_BIB/libbuffer.bib"
+
     gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libterminal.bib \
         -o "$DIR_BIB/libterminal.bib" "$RAIZ/sistema/biblioteca/terminal.c"
 
     gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libgrafica.bib \
-        -o "$DIR_BIB/libgrafica.bib" "$RAIZ/sistema/biblioteca/grafica.c"
+        -o "$DIR_BIB/libgrafica.bib" "$RAIZ/sistema/grafica/drm/grafica.c" \
+        "$DIR_BIB/libbuffer.bib" "$DIR_BIB/librender.bib" \
+        "$DIR_BIB/libaceleracao.bib"
 
     gcc "${bib[@]}" "${inc[@]}" -Wl,-soname,libdisco.bib \
         -o "$DIR_BIB/libdisco.bib" "$RAIZ/sistema/biblioteca/disco.c"
@@ -208,7 +243,11 @@ compilar_programas() {
     cp "$DIR_BIB/libbo.bib" "$DIR_BIB/libterminal.bib" \
        "$DIR_BIB/libgrafica.bib" "$DIR_BIB/libdisco.bib" \
        "$DIR_BIB/libbolsh.bib" "$DIR_BIB/librede.bib" \
-       "$DIR_BIB/libpacote.bib" "$ARVORE/bib/"
+       "$DIR_BIB/libpacote.bib" \
+       "$DIR_BIB/libbuffer.bib" "$DIR_BIB/librender.bib" \
+       "$DIR_BIB/libfonte.bib" "$DIR_BIB/libtexto.bib" \
+       "$DIR_BIB/libentrada.bib" "$DIR_BIB/libaceleracao.bib" \
+       "$DIR_BIB/libcompositor.bib" "$ARVORE/bib/"
 
     # Programas: o shell é um processo de espaço de usuário separado do
     # kernel; o init só o inicia com execve (chamada de sistema). Todos
@@ -238,6 +277,13 @@ compilar_programas() {
         -o "$ARVORE/programas/sergra" \
         "$RAIZ/sistema/sergra/"*.c \
         "$DIR_BIB/libgrafica.bib" \
+        "$DIR_BIB/libcompositor.bib" \
+        "$DIR_BIB/libtexto.bib" \
+        "$DIR_BIB/libfonte.bib" \
+        "$DIR_BIB/libentrada.bib" \
+        "$DIR_BIB/libaceleracao.bib" \
+        "$DIR_BIB/librender.bib" \
+        "$DIR_BIB/libbuffer.bib" \
         "$DIR_BIB/libterminal.bib"
 
     # Gerenciador de arquivos: programa nativo que pede a janela ao sergra.
@@ -355,7 +401,7 @@ EOF
 # Principal
 # ---------------------------------------------------------------------------
 main() {
-    info "BoLinux v0.2 Build 0.18.2026 - compilação"
+    info "BoLinux v0.2 Build 0.19.2026 - compilação"
 
     # O marcador só existe após uma compilação concluída: gerar-pacotes.sh e
     # rodar.sh o usam para garantir que nada antigo seja empacotado ou usado.
@@ -369,6 +415,16 @@ main() {
     gerar_imagem
 
     date -u +%Y-%m-%dT%H:%M:%SZ > "$MARCADOR"
+
+    # Pacotes sempre atualizados: com a árvore recém-compilada, gera o .bop
+    # e o índice assinado do repositório. Sem o gerenciador (diretório
+    # opcional) o build do sistema continua normalmente.
+    if [[ -d "$RAIZ/BoLinux-Gerenciador-de-Pacotes" ]]; then
+        info "Gerando os pacotes .bop do repositório..."
+        "$RAIZ/gerar-pacotes.sh"
+    else
+        aviso "BoLinux-Gerenciador-de-Pacotes ausente: .bop não gerado."
+    fi
 
     echo
     ok "Compilação concluída com sucesso!"

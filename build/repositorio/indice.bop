@@ -1,7 +1,26 @@
 
 formato = 1
 repositorio = principal
-gerado = 2026-12-22T11:16:53Z
+gerado = 2026-12-22T14:55:31Z
+
+[pacote]
+nome = bolinux
+versao = 0.2
+build = 0.19.2026
+arquitetura = x86_64
+descricao = Sistema BoLinux completo (build 0.19.2026)
+data = 2026-12-22T14:55:30Z
+fornece = kernel
+fornece = bootloader
+fornece = sistema-base
+fornece = shell
+fornece = grafico
+fornece = instalador
+fornece = rede
+fornece = pacotes
+tamanho = 25664800
+sha256 = 27be875cfe54021f81579f6657cb6f4054b8807b4b8aa6749d4d39d2b34ee294
+caminho = bolinux-0.2-0.19.2026.bop
 
 [pacote]
 nome = bolinux

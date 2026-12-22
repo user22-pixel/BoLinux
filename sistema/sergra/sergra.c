@@ -40,7 +40,9 @@
 #include <linux/kd.h>
 
 #include "arquivos.h"
+#include "compositor.h"
 #include "emulador.h"
+#include "entrada.h"
 #include "fonte.h"
 #include "grafica.h"
 #include "janela.h"
@@ -101,6 +103,14 @@ struct Bolsh {
 };
 
 static struct Mouse mouse = { -1, 0, 0, 0, 0, { 0, 0, 0, 0 }, 0 };
+/* Entrada do ponteiro (evdev, com o mousedev legado de reserva). */
+static Entrada entrada_mouse;
+static int entrada_ativa;
+
+/* Servidor gráfico + compositor: o diálogo é desenhado na própria
+ * superfície e composto sobre a tela pela libcompositor. */
+static BufferSuperficie superficie_dialogo;
+static Compositor compositor_tela;
 static struct Bolsh bolsh = { -1, -1, 0 };
 /* -------------------------------------------------------------------------
  * Janela principal e diálogo de confirmação
@@ -444,6 +454,49 @@ static void dialogo_abrir(void)
  * Usado quando a mudança veio do teclado, fora do fluxo do mouse. */
 static void compor_tela(void);
 
+/* Garante a superfície com o tamanho pedido (recria se mudou). */
+static int garantir_superficie(BufferSuperficie *s, int largura, int altura)
+{
+    if (s->pixels != NULL && s->largura == largura && s->altura == altura)
+        return 0;
+    buffer_destruir(s);
+    return buffer_criar(s, largura, altura);
+}
+
+/* Desenha o diálogo na superfície própria e o compõe sobre a tela. Sem
+ * superfície, desenha direto na tela (nada se perde). */
+static void dialogo_compor(void)
+{
+    Janela *d = &dialogo.janela;
+
+    if (!dialogo.ativo)
+        return;
+
+    /* A moldura ocupa 2 pixels além da janela em cada lado. */
+    int margem = 2;
+    int largura = d->largura + margem * 2;
+    int altura = d->altura + margem * 2;
+    int x = d->x - margem, y = d->y - margem;
+
+    if (garantir_superficie(&superficie_dialogo, largura, altura) != 0 ||
+        grafica_definir_destino(&superficie_dialogo, x, y) != 0) {
+        janela_desenhar(d);
+        return;
+    }
+
+    janela_desenhar(d);
+    grafica_definir_destino(NULL, 0, 0);
+
+    if (compositor_iniciar(&compositor_tela, grafica_superficie(),
+                           0xFF000000) != 0) {
+        return;
+    }
+    compositor_adicionar(&compositor_tela, &superficie_dialogo, x, y, 255);
+    compositor_danificar(&compositor_tela, x, y, largura, altura);
+    compositor_compor(&compositor_tela);
+    grafica_marcar_dano(x, y, largura, altura);
+}
+
 static void dialogo_redesenhar(void)
 {
     if (arquivos != NULL) {
@@ -455,7 +508,7 @@ static void dialogo_redesenhar(void)
     invalidar_texto();
     janela_desenhar(&janela);
     if (dialogo.ativo)
-        janela_desenhar(&dialogo.janela);
+        dialogo_compor();
     bolinha_desenhar();
 }
 
@@ -609,7 +662,7 @@ static void compor_tela(void)
     }
 
     if (dialogo.ativo)
-        janela_desenhar(&dialogo.janela);
+        dialogo_compor();
 
     janela_desenho_x = janela.x;
     janela_desenho_y = janela.y;
@@ -629,17 +682,13 @@ static Janela *janela_no_ponto(int x, int y)
 {
     Janela *ja = arquivos != NULL ? arquivos_janela(arquivos) : NULL;
 
-    if (janela_focada == JANELA_ARQUIVOS && ja != NULL) {
-        if (dentro_da_janela(ja, x, y))
-            return ja;
-        if (dentro_da_janela(&janela, x, y))
-            return &janela;
-    } else {
-        if (dentro_da_janela(&janela, x, y))
-            return &janela;
-        if (ja != NULL && dentro_da_janela(ja, x, y))
-            return ja;
-    }
+    /* Quem está desenhado por cima recebe o clique: o gerenciador de
+     * arquivos é desenhado depois (acima) do terminal quando existe. A
+     * ordem de desenho e a de entrega precisam ser a mesma. */
+    if (ja != NULL && dentro_da_janela(ja, x, y))
+        return ja;
+    if (dentro_da_janela(&janela, x, y))
+        return &janela;
 
     return NULL;
 }
@@ -1177,7 +1226,7 @@ static void finalizar_mouse(void)
         janela_desenho_x = janela.x;
         janela_desenho_y = janela.y;
         if (dialogo.ativo) {
-            janela_desenhar(&dialogo.janela);
+            dialogo_compor();
             dialogo_desenho_x = dialogo.janela.x;
             dialogo_desenho_y = dialogo.janela.y;
         } else {
@@ -1213,59 +1262,33 @@ static void finalizar_mouse(void)
     bolinha_desenhar();
 }
 
-/* Liga o modo IMPS/2 do mousedev: pacotes de 4 bytes, com a roda no
- * último. A sequência é a padrão de mouse PS/2 (taxas 200, 100 e 80). */
-static void habilitar_roda(void)
-{
-    static const unsigned char sequencia[] = { 0xF3, 200, 0xF3, 100, 0xF3, 80 };
-    unsigned char resposta[32];
-
-    if (write(mouse.fd, sequencia, sizeof sequencia) != (ssize_t)sizeof sequencia)
-        return;
-
-    /* O mousedev responde aos comandos PS/2; descarta as respostas para
-     * não confundi-las com pacotes do mouse. */
-    while (read(mouse.fd, resposta, sizeof resposta) > 0)
-        ;
-
-    mouse.rodinha = 1;
-}
-
 /* Lê os bytes do mouse e monta os pacotes do protocolo:
  * byte 0 = botões, byte 1 = deslocamento x, byte 2 = y e, no modo
  * IMPS/2, byte 3 = roda (positivo para cima). */
 static void ler_mouse(void)
 {
-    unsigned char dados[16];
-    ssize_t lidos;
-    int tamanho = mouse.rodinha ? 4 : 3;
-    int leituras = 0;
+    EntradaEvento eventos[64];
+    int total;
 
     /* Uma única restauração por lote: o ponteiro só é redesenhado no fim
-     * (finalizar_mouse). Restaurar a cada pacote pintava o fundo salvo em
-     * posições intermediárias, deixando o arrasto da janela tremido. */
+     * (finalizar_mouse). */
     bolinha_restaurar();
 
-    /* Drena a fila do mouse antes de desenhar: um redeseno por lote em
-     * vez de um por leitura, e o ponteiro acompanha a posição final.
-     * O limite evita ficar preso lendo se o dispositivo não parar. */
-    while (leituras++ < 8 &&
-           (lidos = read(mouse.fd, dados, sizeof dados)) > 0) {
-        for (ssize_t i = 0; i < lidos; i++) {
-            /* O primeiro byte do pacote sempre tem o bit 3 ligado. */
-            if (mouse.posicao == 0 && !(dados[i] & 0x08))
-                continue;
-
-            mouse.pacote[mouse.posicao++] = dados[i];
-            if (mouse.posicao < tamanho)
-                continue;
-
-            mouse.posicao = 0;
-            int botoes = mouse.pacote[0] & 0x07;
-            int dx = (signed char)mouse.pacote[1];
-            int dy = (signed char)mouse.pacote[2];
-            int dz = mouse.rodinha ? (signed char)mouse.pacote[3] : 0;
-            processar_mouse(botoes, dx, dy, dz);
+    total = entrada_ler(&entrada_mouse, eventos, 64);
+    for (int i = 0; i < total; i++) {
+        switch (eventos[i].tipo) {
+        case ENTRADA_MOUSE_MOVER:
+            /* evdev: y cresce para baixo; processar_mouse espera o y do
+             * protocolo PS/2 (cresce para cima). */
+            processar_mouse(entrada_mouse.botoes, eventos[i].dx,
+                            -eventos[i].dy, 0);
+            break;
+        case ENTRADA_MOUSE_RODA:
+            processar_mouse(entrada_mouse.botoes, 0, 0, eventos[i].dz);
+            break;
+        case ENTRADA_MOUSE_BOTAO:
+            processar_mouse(eventos[i].botoes, 0, 0, 0);
+            break;
         }
     }
 
@@ -1350,10 +1373,15 @@ static void laco(int fd_terminal)
         FD_SET(fd_terminal, &conjunto);
         int maior = fd_terminal;
 
-        if (mouse.fd >= 0) {
-            FD_SET(mouse.fd, &conjunto);
-            if (mouse.fd > maior)
-                maior = mouse.fd;
+        int fds_entrada[ENTRADA_MAX_DISPOSITIVOS];
+        int total_entrada = entrada_ativa
+            ? entrada_descritores(&entrada_mouse, fds_entrada,
+                                  ENTRADA_MAX_DISPOSITIVOS)
+            : 0;
+        for (int i = 0; i < total_entrada; i++) {
+            FD_SET(fds_entrada[i], &conjunto);
+            if (fds_entrada[i] > maior)
+                maior = fds_entrada[i];
         }
 
         if (bolsh.master >= 0 && !bolsh.encerrado) {
@@ -1379,8 +1407,11 @@ static void laco(int fd_terminal)
 
         if (FD_ISSET(fd_terminal, &conjunto) && ler_teclado(fd_terminal))
             return;
-        if (mouse.fd >= 0 && FD_ISSET(mouse.fd, &conjunto))
-            ler_mouse();
+        for (int i = 0; i < total_entrada; i++)
+            if (FD_ISSET(fds_entrada[i], &conjunto)) {
+                ler_mouse();
+                break;
+            }
         if (bolsh.master >= 0 && !bolsh.encerrado &&
             FD_ISSET(bolsh.master, &conjunto))
             ler_saida_bolsh();
@@ -1468,10 +1499,18 @@ int main(int argc, char **argv)
         bolinha_desenhar();
         grafica_apresentar();
 
-        /* Leitura e escrita: a escrita liga o modo IMPS/2 (roda) do mousedev. */
-        mouse.fd = open(MOUSE, O_RDWR | O_NONBLOCK);
-        if (mouse.fd >= 0)
-            habilitar_roda();
+        /* Ponteiro: dispositivos evdev (libentrada). Sem nenhum mouse no
+         * evdev, usa o mousedev legado - a mesma fonte de antes. */
+        entrada_iniciar(&entrada_mouse, "/dis/input");
+        for (int i = 0; i < entrada_mouse.total; i++)
+            if (entrada_mouse.dispositivos[i].tipo == 0)
+                entrada_ativa = 1;
+        if (!entrada_ativa &&
+            entrada_abrir_mouse_legado(&entrada_mouse, MOUSE) == 0)
+            entrada_ativa = 1;
+        mouse.fd = -1;
+        if (!entrada_ativa)
+            printf("sergra: nenhum dispositivo de ponteiro encontrado.\n");
 
         canal_abrir();
 
@@ -1479,9 +1518,9 @@ int main(int argc, char **argv)
 
         fechar_arquivos();
         canal_fechar();
+        buffer_destruir(&superficie_dialogo);
 
-        if (mouse.fd >= 0)
-            close(mouse.fd);
+        entrada_encerrar(&entrada_mouse);
         bolsh_encerrar();
         grafica_fechar_tela();
         grafica_desligar();

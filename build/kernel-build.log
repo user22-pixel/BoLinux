@@ -1,0 +1,7 @@
+make: Entering directory '/root/BoLinux/linux-7.3.9'
+make[1]: Entering directory '/root/BoLinux/linux-7.3.9/build/kernel'
+  SYNC    include/config/auto.conf
+  DESCEND objtool
+Kernel: arch/x86/boot/bzImage is ready  (#1)
+make[1]: Leaving directory '/root/BoLinux/linux-7.3.9/build/kernel'
+make: Leaving directory '/root/BoLinux/linux-7.3.9'

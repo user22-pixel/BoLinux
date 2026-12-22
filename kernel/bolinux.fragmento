@@ -28,6 +28,9 @@ CONFIG_SERIAL_8250_CONSOLE=y
 
 # Teclado do console de vídeo
 CONFIG_INPUT=y
+# Eventos de entrada (/dev/input/event*): teclado, mouse e touchpad para
+# as bibliotecas gráficas do BoLinux (libentrada).
+CONFIG_INPUT_EVDEV=y
 CONFIG_INPUT_KEYBOARD=y
 CONFIG_KEYBOARD_ATKBD=y
 # Teclado virtual do rodamouse (roda do mouse rola o console de texto)
@@ -63,8 +66,38 @@ CONFIG_BINFMT_SCRIPT=y
 # (stub embutido no bzImage) e usa os serviços de tempo de execução da UEFI.
 CONFIG_EFI=y
 CONFIG_EFI_STUB=y
-# Console de vídeo pelo framebuffer da UEFI (GOP), já que não existe modo
-# texto VGA no firmware UEFI.
+
+# --- Vídeo: DRM/KMS é o mecanismo principal ---------------------------------
+# O GOP da UEFI só entrega a tela ao kernel no início: o simpledrm herda esse
+# framebuffer e, em seguida, o driver DRM real da placa assume o controle
+# (detecção da GPU, carregamento do driver, KMS e resolução do monitor).
+# A partir daí o BoLinux desenha por /dev/dri/card0 - nunca mais pelo GOP.
+CONFIG_DRM=y
+CONFIG_DRM_KMS_HELPER=y
+# /dev/fb0 continua existindo como alternativa de compatibilidade.
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_DRM_GEM_SHMEM_HELPER=y
+CONFIG_DRM_TTM=y
+# Herda o framebuffer deixado pelo firmware (handoff seguro do GOP).
+CONFIG_SYSFB=y
+CONFIG_SYSFB_SIMPLEFB=y
+CONFIG_DRM_SIMPLEDRM=y
+# KMS virtual: testes gráficos sem hardware.
+CONFIG_DRM_VKMS=y
+# Placas virtuais do QEMU (as mesmas do rodar.sh).
+CONFIG_DRM_BOCHS=y
+CONFIG_VIRTIO=y
+CONFIG_VIRTIO_PCI=y
+CONFIG_DRM_VIRTIO_GPU=y
+CONFIG_DRM_QXL=y
+CONFIG_DRM_CIRRUS_QEMU=y
+# Placas reais suportadas pelo kernel Linux.
+CONFIG_DRM_I915=y
+CONFIG_DRM_AMDGPU=y
+CONFIG_DRM_NOUVEAU=y
+
+# Framebuffer de compatibilidade pelo firmware UEFI (GOP), usado apenas se
+# nenhum driver DRM assumir a tela.
 CONFIG_FB=y
 CONFIG_FB_EFI=y
 # Nada de framebuffer VESA/BIOS: só o da UEFI.
@@ -147,8 +180,6 @@ CONFIG_R8169=y
 # PCnet (padrão do VirtualBox) e NE2000 PCI (Limbo e emuladores antigos)
 CONFIG_PCNET32=y
 CONFIG_NE2K_PCI=y
-CONFIG_VIRTIO=y
-CONFIG_VIRTIO_PCI=y
 CONFIG_VIRTIO_NET=y
 
 # Chamadas de sistema usadas pela libc e pelos programas do BoLinux

@@ -66,6 +66,11 @@
 #define RODAPE_ALTURA     1
 #define ALTURA_ITEM       2   /* linhas de texto por item da lista */
 
+/* Linhas da barra lateral: as três áreas e, abaixo, as flechas. */
+#define SIDEBAR_AREAS    1
+#define SIDEBAR_VOLTAR   7
+#define SIDEBAR_AVANCAR  9
+
 typedef struct {
     char nome[MAX_NOME];
     int eh_dir;
@@ -73,6 +78,14 @@ typedef struct {
     long long tamanho;
     long long mtime;
 } Entrada;
+
+/* Um lugar visitado (área + caminho), para os botões de flecha. */
+typedef struct {
+    int area;
+    char caminho[PATH_MAX];
+} Lugar;
+
+#define MAX_HISTORICO 32
 
 struct Arquivos {
     Janela janela;
@@ -88,6 +101,12 @@ struct Arquivos {
     char mensagem[256];
     int alterou;
     int fechar_pedido;
+
+    /* Histórico de navegação: os botões ← (voltar) e → (avançar). */
+    Lugar voltar[MAX_HISTORICO];
+    int total_voltar;
+    Lugar avancar[MAX_HISTORICO];
+    int total_avancar;
 
     /* Confirmação de exclusão (só na área Atualizações). */
     int confirmando;
@@ -281,10 +300,9 @@ static void listar(Arquivos *a)
     }
 
     while ((item = readdir(diretorio)) != NULL && a->total < MAX_ENTRADAS) {
-        if (strcmp(item->d_name, ".") == 0)
-            continue;
-        if (strcmp(item->d_name, "..") == 0 &&
-            strcmp(a->caminho, area_raiz(a->area)) == 0)
+        /* "." e ".." não entram na lista: subir de pasta é papel das
+         * flechas ← (voltar) e → (avançar). */
+        if (strcmp(item->d_name, ".") == 0 || strcmp(item->d_name, "..") == 0)
             continue;
 
         char completo[PATH_MAX];
@@ -322,14 +340,45 @@ static void listar(Arquivos *a)
     a->alterou = 1;
 }
 
-static void trocar_area(Arquivos *a, int area)
+/* Vai para um lugar sem mexer no histórico (usado pelo próprio
+ * histórico). */
+static void ir_para(Arquivos *a, int area, const char *caminho)
 {
     a->area = area;
-    snprintf(a->caminho, sizeof a->caminho, "%s", area_raiz(area));
+    snprintf(a->caminho, sizeof a->caminho, "%s", caminho);
     a->selecionado = 0;
     a->topo = 0;
     a->confirmando = 0;
     listar(a);
+}
+
+/* Navegação normal: guarda o lugar atual no histórico de voltar e
+ * descarta o de avançar (como um navegador). Ir para onde já se está não
+ * entra no histórico (senão a flecha ← não mudaria nada na tela). */
+static void navegar(Arquivos *a, int area, const char *caminho)
+{
+    if (area == a->area && strcmp(caminho, a->caminho) == 0) {
+        listar(a);
+        return;
+    }
+
+    if (a->total_voltar == MAX_HISTORICO) {
+        memmove(&a->voltar[0], &a->voltar[1],
+                (MAX_HISTORICO - 1) * sizeof a->voltar[0]);
+        a->total_voltar--;
+    }
+
+    Lugar *atual = &a->voltar[a->total_voltar++];
+    atual->area = a->area;
+    snprintf(atual->caminho, sizeof atual->caminho, "%s", a->caminho);
+    a->total_avancar = 0;
+
+    ir_para(a, area, caminho);
+}
+
+static void trocar_area(Arquivos *a, int area)
+{
+    navegar(a, area, area_raiz(area));
 }
 
 static void subir_diretorio(Arquivos *a)
@@ -337,19 +386,48 @@ static void subir_diretorio(Arquivos *a)
     if (strcmp(a->caminho, area_raiz(a->area)) == 0)
         return;
 
-    char *ultima = strrchr(a->caminho, '/');
+    char anterior[PATH_MAX];
+    snprintf(anterior, sizeof anterior, "%s", a->caminho);
+
+    char *ultima = strrchr(anterior, '/');
     if (ultima == NULL)
         return;
 
-    if (ultima == a->caminho) {
-        a->caminho[1] = '\0';  /* de "/x" para "/" */
+    if (ultima == anterior) {
+        anterior[1] = '\0';  /* de "/x" para "/" */
     } else {
         *ultima = '\0';
     }
 
-    a->selecionado = 0;
-    a->topo = 0;
-    listar(a);
+    navegar(a, a->area, anterior);
+}
+
+/* Botão ←: volta ao lugar anterior do histórico. */
+static void voltar_navegacao(Arquivos *a)
+{
+    if (a->total_voltar == 0)
+        return;
+
+    Lugar *destino = &a->voltar[--a->total_voltar];
+    Lugar *atual = &a->avancar[a->total_avancar++];
+    atual->area = a->area;
+    snprintf(atual->caminho, sizeof atual->caminho, "%s", a->caminho);
+
+    ir_para(a, destino->area, destino->caminho);
+}
+
+/* Botão →: refaz a navegação desfeita pelo ←. */
+static void avancar_navegacao(Arquivos *a)
+{
+    if (a->total_avancar == 0)
+        return;
+
+    Lugar *destino = &a->avancar[--a->total_avancar];
+    Lugar *atual = &a->voltar[a->total_voltar++];
+    atual->area = a->area;
+    snprintf(atual->caminho, sizeof atual->caminho, "%s", a->caminho);
+
+    ir_para(a, destino->area, destino->caminho);
 }
 
 static void entrar_selecionado(Arquivos *a)
@@ -362,21 +440,13 @@ static void entrar_selecionado(Arquivos *a)
     if (entrada->eh_dir) {
         char novo[PATH_MAX];
 
-        if (strcmp(entrada->nome, "..") == 0) {
-            subir_diretorio(a);
-            return;
-        }
-
         juntar(novo, sizeof novo, a->caminho, entrada->nome);
         if (!caminho_dentro(a, novo)) {
             mensagem(a, "Acesso restrito a esta área.");
             return;
         }
 
-        snprintf(a->caminho, sizeof a->caminho, "%s", novo);
-        a->selecionado = 0;
-        a->topo = 0;
-        listar(a);
+        navegar(a, a->area, novo);
     }
 }
 
@@ -487,16 +557,6 @@ static void texto(Janela *j, int coluna, int linha, const char *conteudo,
                         conteudo, cor, limite);
 }
 
-static void texto_direita(Janela *j, int linha, const char *conteudo,
-                          unsigned int cor, int coluna_fim)
-{
-    int largura = fonte_colunas_utf8(conteudo);
-    int coluna = coluna_fim - largura;
-
-    if (coluna < 0)
-        coluna = 0;
-    texto(j, coluna, linha, conteudo, cor, coluna_fim);
-}
 
 static void desenhar_areas(Arquivos *a, Janela *j, int corpo_topo, int base,
                            int sidebar)
@@ -508,7 +568,7 @@ static void desenhar_areas(Arquivos *a, Janela *j, int corpo_topo, int base,
     bloco(j, sidebar, corpo_topo, 1, base - corpo_topo, COR_SEPARADOR);
 
     for (int i = 0; i < TOTAL_AREAS; i++) {
-        int linha = corpo_topo + 1 + i * 2;
+        int linha = corpo_topo + SIDEBAR_AREAS + i * 2;
 
         if (linha >= base)
             break;
@@ -519,6 +579,24 @@ static void desenhar_areas(Arquivos *a, Janela *j, int corpo_topo, int base,
         texto(j, 2, linha, nomes[i],
               a->area == i ? COR_TEXTO : COR_TEXTO_FRACO, sidebar - 1);
     }
+
+    /* Flechas de navegação: ← volta no histórico e → avança. Apagadas
+     * quando não há para onde ir. */
+    int linhas_flechas[2] = { SIDEBAR_VOLTAR, SIDEBAR_AVANCAR };
+    int habilitadas[2] = { a->total_voltar > 0, a->total_avancar > 0 };
+    const char *rotulos[2] = { "← Voltar", "→ Avançar" };
+
+    for (int i = 0; i < 2; i++) {
+        int linha = linhas_flechas[i];
+
+        if (linha >= base)
+            break;
+
+        bloco(j, 1, linha, sidebar - 2, 1,
+              habilitadas[i] ? COR_DESTAQUE : COR_PAINEL);
+        texto(j, 2, linha, rotulos[i],
+              habilitadas[i] ? COR_TEXTO : COR_TEXTO_FRACO, sidebar - 1);
+    }
 }
 
 static void desenhar_lista(Arquivos *a, Janela *j, int corpo_topo, int base,
@@ -527,10 +605,10 @@ static void desenhar_lista(Arquivos *a, Janela *j, int corpo_topo, int base,
     (void)base;
     int colunas = janela_texto_colunas(j);
     int visiveis = linhas_lista(j);
-    int largura_nome = colunas - coluna - 14;
+    int largura_lista = colunas - coluna - 2;
 
-    if (largura_nome < 10)
-        largura_nome = 10;
+    if (largura_lista < 10)
+        largura_lista = 10;
 
     for (int i = 0; i < visiveis && a->topo + i < a->total; i++) {
         int indice = a->topo + i;
@@ -538,28 +616,34 @@ static void desenhar_lista(Arquivos *a, Janela *j, int corpo_topo, int base,
         int linha = corpo_topo + i * ALTURA_ITEM;
 
         if (indice == a->selecionado)
-            bloco(j, coluna, linha, colunas - coluna, ALTURA_ITEM,
-                  COR_SELECAO);
+            bloco(j, coluna, linha, colunas - coluna, 1, COR_SELECAO);
 
         char nome[MAX_NOME + 2];
-        if (entrada->eh_dir && strcmp(entrada->nome, "..") != 0)
+        if (entrada->eh_dir)
             snprintf(nome, sizeof nome, "%s/", entrada->nome);
         else
             snprintf(nome, sizeof nome, "%s", entrada->nome);
 
-        texto(j, coluna + 2, linha, nome,
-              indice == a->selecionado ? COR_TEXTO : COR_TEXTO_FRACO,
-              coluna + 2 + largura_nome);
+        /* Nome centralizado na largura da lista. */
+        int largura_nome = fonte_colunas_utf8(nome);
+        int inicio = coluna + 1 + (largura_lista - largura_nome) / 2;
+        if (inicio < coluna + 1)
+            inicio = coluna + 1;
 
-        if (entrada->regular) {
-            char tamanho[24];
-            formatar_tamanho(entrada->tamanho, tamanho, sizeof tamanho);
-            texto_direita(j, linha, tamanho, COR_TEXTO_FRACO, colunas - 1);
-        }
+        texto(j, inicio, linha, nome,
+              indice == a->selecionado ? COR_TEXTO : COR_TEXTO_FRACO,
+              coluna + 1 + largura_lista);
+
+        /* Separação entre os itens (linha fina na segunda linha do item). */
+        bloco(j, coluna, linha + ALTURA_ITEM - 1, colunas - coluna, 1,
+              COR_SEPARADOR);
     }
 
-    if (a->total == 0)
-        texto(j, coluna + 2, corpo_topo, "(vazio)", COR_TEXTO_FRACO, colunas - 1);
+    if (a->total == 0) {
+        int inicio = coluna + (colunas - coluna - 8) / 2;
+        texto(j, inicio > coluna ? inicio : coluna, corpo_topo, "(vazio)",
+              COR_TEXTO_FRACO, colunas - 1);
+    }
 
     /* Barra de rolagem da lista. */
     if (a->total > visiveis && visiveis > 0) {
@@ -807,9 +891,21 @@ static void mouse_conteudo(Janela *j, int x, int y, int botoes)
 
     /* Barra lateral: cada área ocupa uma linha a partir de 1, 3 e 5. */
     for (int i = 0; i < TOTAL_AREAS; i++) {
-        int inicio = CORPO_TOPO + 1 + i * 2;
+        int inicio = CORPO_TOPO + SIDEBAR_AREAS + i * 2;
         if (coluna < sidebar && linha == inicio) {
             trocar_area(a, i);
+            return;
+        }
+    }
+
+    /* Flechas de navegação. */
+    if (coluna < sidebar) {
+        if (linha == SIDEBAR_VOLTAR) {
+            voltar_navegacao(a);
+            return;
+        }
+        if (linha == SIDEBAR_AVANCAR) {
+            avancar_navegacao(a);
             return;
         }
     }
